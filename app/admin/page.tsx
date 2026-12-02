@@ -25,7 +25,6 @@ export default async function AdminDashboard() {
     { href: "/admin/power-breakdown", label: "Power Rankings Breakdown", desc: "See exactly why each team is ranked where it is: all-play, points, roster strength and record." },
     { href: "/admin/weekly", label: "Weekly Checklist", desc: "One page for the weekly routine: blurbs, awards, writeup, graphics, power rankings, luck chart." },
     { href: "/admin/awards", label: "Weekly Awards", desc: "3 Stars, Forward/Defense/Goalie of the Week + runners-up." },
-    { href: "/admin/newsletter-graphics", label: "Newsletter Graphics", desc: "The cover plus the 10 graphics for the weekly newsletter in send order, with one-tap share to the group." },
     { href: "/admin/graphics", label: "Graphics", desc: "Auto-generated shareable images from real weekly stats." },
     { href: "/admin/big-night-cards", label: "Big Night Cards", desc: "A shareable card, and a caption, for every player who had a big night." },
     { href: "/admin/history-nights", label: "Past Seasons: Nights", desc: "Read every day of each past ESPN season, so the all-time biggest nights cover the whole league history." },
@@ -61,6 +60,17 @@ export default async function AdminDashboard() {
       <p className="text-muted mb-8">
         {meta.liveDataConnected ? `Live — currently week ${meta.currentWeek}.` : "Preview data — connect ESPN to go live."}
       </p>
+
+      <Link
+        href="/admin/newsletter-graphics"
+        className="group flex items-center justify-between gap-4 bg-rink text-ice rounded-lg p-5 sm:p-6 mb-8 hover:bg-rink-bright transition-colors"
+      >
+        <span>
+          <span className="block font-display text-2xl sm:text-3xl leading-tight">Newsletter Graphics</span>
+          <span className="block text-sm opacity-80 mt-1">The cover + all 10 graphics in send order, ready to share.</span>
+        </span>
+        <span className="font-display text-3xl shrink-0 transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+      </Link>
 
       <div className="border border-ice-line p-5 mb-10">
         <h2 className="font-display text-lg mb-1">This week</h2>
