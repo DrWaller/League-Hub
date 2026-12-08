@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { AWARD_CATEGORIES, AWARD_LABELS, AwardCategory, MonthlyPeriod } from "@/lib/types";
+import { AWARD_CATEGORIES, awardLabel, AwardCategory, MonthlyPeriod } from "@/lib/types";
 import { pts, ptsComma } from "@/lib/format";
 
 type TeamOption = { id: number; name: string };
@@ -234,7 +234,7 @@ export default function MonthlyAwardsForm({
             <div className="space-y-3">
               {group.cats.map((cat) => (
                 <div key={cat} className="grid sm:grid-cols-[10rem,1fr,10rem,6rem] gap-2 items-start">
-                  <div className="text-sm text-muted pt-2">{AWARD_LABELS[cat]}</div>
+                  <div className="text-sm text-muted pt-2">{awardLabel(cat, "month")}</div>
                   <input
                     type="text"
                     placeholder="Player name"

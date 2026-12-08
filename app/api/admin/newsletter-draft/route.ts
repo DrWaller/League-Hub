@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStandings, getMatchups, getWeeklyPlayerStats, getManagerMonthSummary, getLeagueMeta } from "@/lib/espn";
 import { getWeeklyAwards, getMatchupContent, getTrades, getMonthlyAwards, getManagers } from "@/lib/content";
-import { AWARD_LABELS, AwardCategory } from "@/lib/types";
+import { AWARD_LABELS, awardLabel, AwardCategory } from "@/lib/types";
 
 // Drafts a newsletter intro (weekly recap or monthly wrap-up) grounded in
 // real compiled data -- same "facts first, then ask Claude to write it up"
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     if (monthlyAwards.length > 0) {
       facts += `Monthly awards:\n`;
       for (const a of monthlyAwards) {
-        facts += `- ${AWARD_LABELS[a.category as AwardCategory]}: ${a.playerName}\n`;
+        facts += `- ${awardLabel(a.category as AwardCategory, "month")}: ${a.playerName}\n`;
       }
     }
     const periodTrades = trades.filter((t) => t.week !== null && t.week >= startWeek && t.week <= endWeek);

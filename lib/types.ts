@@ -93,6 +93,10 @@ export const AWARD_LABELS: Record<AwardCategory, string> = {
   goalie_runner_up: "Goalie Runner-up",
 };
 
+// Monthly awards reuse the weekly categories, so swap the wording ("Forward of the Week" -> "Forward of the Month").
+export const awardLabel = (cat: AwardCategory, period: "week" | "month" = "week") =>
+  period === "month" ? AWARD_LABELS[cat].replace("of the Week", "of the Month") : AWARD_LABELS[cat];
+
 export interface WeeklyAward {
   season: number;
   week: number;

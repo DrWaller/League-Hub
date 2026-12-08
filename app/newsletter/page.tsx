@@ -10,7 +10,7 @@ import {
   getTeamLogos,
   getNewsletterIntro,
 } from "@/lib/content";
-import { AWARD_LABELS, AwardCategory } from "@/lib/types";
+import { AWARD_LABELS, awardLabel, AwardCategory } from "@/lib/types";
 import TeamLogo from "@/components/TeamLogo";
 import PowerRankingsList from "@/components/PowerRankingsList";
 import LuckTable from "@/components/LuckTable";
@@ -117,7 +117,7 @@ export default async function NewsletterPage({
                 <ul className="text-sm space-y-1">
                   {monthlyAwards.map((a) => (
                     <li key={a.category}>
-                      <span className="text-muted">{AWARD_LABELS[a.category as AwardCategory]}:</span> {a.playerName}
+                      <span className="text-muted">{awardLabel(a.category as AwardCategory, "month")}:</span> {a.playerName}
                     </li>
                   ))}
                 </ul>

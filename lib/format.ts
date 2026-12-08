@@ -14,3 +14,8 @@ export function ordinal(n: number): string {
   const suffix = teen ? "th" : v % 10 === 1 ? "st" : v % 10 === 2 ? "nd" : v % 10 === 3 ? "rd" : "th";
   return `${Math.round(n)}${suffix}`;
 }
+
+// Month period names are typed by hand ("October" vs "November 2026"); show them all the same way, without the year.
+export function periodName(label: string): string {
+  return label.replace(/[\s,]*\b(19|20)\d{2}\b/g, "").trim() || label;
+}
