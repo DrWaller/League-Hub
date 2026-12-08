@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getStandings, getLeagueMeta, getManagerMonthSummary } from "@/lib/espn";
-import { getWeeklyAwards, getTeamLogos, getMonthlyPeriods, getMonthlyAwards, getManagers, getManagerSeasons } from "@/lib/content";
+import { getWeeklyAwards, getTeamLogos, getMonthlyPeriods, getMonthlyAwards, getManagers, getManagerSeasons, getSeasonWeeklyAwards, getSeasonMonthlyAwards } from "@/lib/content";
 import { AwardCategory, AWARD_LABELS } from "@/lib/types";
 import TeamLogo from "@/components/TeamLogo";
 import { pts, ptsComma } from "@/lib/format";
@@ -81,12 +81,75 @@ function AwardGroups({
   );
 }
 
+type AwardLite = { category: string; playerName: string; teamId: number | null };
+
+// One compact card: the Three Stars, then the Forward / Defenseman / Goalie winner.
+function SummaryCard({
+  title,
+  href,
+  awards,
+  teamById,
+  logos,
+}: {
+  title: string;
+  href: string;
+  awards: AwardLite[];
+  teamById: (id: number | null) => { id: number; name: string } | undefined;
+  logos: Record<number, string>;
+}) {
+  const find = (cat: string) => awards.find((a) => a.category === cat);
+  const Who = ({ a }: { a?: AwardLite }) => {
+    if (!a) return <span className="text-muted">–</span>;
+    const team = teamById(a.teamId);
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        {team && <TeamLogo url={logos[team.id]} name={team.name} size={16} />}
+        <span className="font-body font-medium">{a.playerName}</span>
+      </span>
+    );
+  };
+  const stars = ["star1", "star2", "star3"];
+  const positions: [string, string][] = [
+    ["F", "forward"],
+    ["D", "defense"],
+    ["G", "goalie"],
+  ];
+  return (
+    <div className="border border-ice-line p-3">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="font-display text-lg leading-none">{title}</h3>
+        <Link href={href} className="text-xs text-rink-bright hover:underline">
+          Full awards →
+        </Link>
+      </div>
+      <div className="text-sm space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {stars.map((c, i) => (
+            <span key={c} className="inline-flex items-center gap-1">
+              <span className="font-display text-gold">{"★".repeat(3 - i)}</span>
+              <Who a={find(c)} />
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {positions.map(([label, c]) => (
+            <span key={c} className="inline-flex items-center gap-1">
+              <span className="font-display text-muted w-4">{label}</span>
+              <Who a={find(c)} />
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default async function AwardsPage({
   searchParams,
 }: {
   searchParams: { view?: string; week?: string; season?: string; period?: string };
 }) {
-  const view = searchParams.view === "month" ? "month" : "week";
+  const view = searchParams.view === "month" ? "month" : searchParams.view === "season" ? "season" : "week";
   const meta = await getLeagueMeta();
   const season = Number(searchParams.season) || meta.season;
   const [{ teams }, logos] = await Promise.all([getStandings(), getTeamLogos()]);
@@ -106,8 +169,67 @@ export default async function AwardsPage({
       >
         Monthly
       </Link>
+      <Link
+        href="/awards?view=season"
+        className={`px-3 py-1.5 text-sm border ${view === "season" ? "bg-rink text-ice border-rink" : "border-ice-line hover:border-rink-bright"}`}
+      >
+        Season
+      </Link>
     </div>
   );
+
+  if (view === "season") {
+    const [weekly, monthly, periods] = await Promise.all([
+      getSeasonWeeklyAwards(season),
+      getSeasonMonthlyAwards(season),
+      getMonthlyPeriods(season),
+    ]);
+    const weeks = Array.from(new Set(weekly.map((a) => a.week))).sort((a, b) => b - a);
+    const periodsWithAwards = [...periods].reverse().filter((p) => monthly.some((a) => a.periodLabel === p.label));
+    return (
+      <div>
+        <h1 className="font-display text-3xl mb-1">Season Awards Summary</h1>
+        {viewToggle}
+        <p className="text-muted mb-8">Every Player of the Month and Player of the Week at a glance, newest first.</p>
+
+        <h2 className="font-display text-xl mb-3">By month</h2>
+        {periodsWithAwards.length === 0 ? (
+          <p className="text-muted mb-10">No monthly awards posted yet.</p>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-3 mb-10">
+            {periodsWithAwards.map((p) => (
+              <SummaryCard
+                key={p.id}
+                title={p.label}
+                href={`/awards?view=month&season=${season}&period=${encodeURIComponent(p.label)}`}
+                awards={monthly.filter((a) => a.periodLabel === p.label)}
+                teamById={teamById}
+                logos={logos}
+              />
+            ))}
+          </div>
+        )}
+
+        <h2 className="font-display text-xl mb-3">By week</h2>
+        {weeks.length === 0 ? (
+          <p className="text-muted">No weekly awards posted yet.</p>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-3">
+            {weeks.map((w) => (
+              <SummaryCard
+                key={w}
+                title={`Week ${w}`}
+                href={`/awards?week=${w}`}
+                awards={weekly.filter((a) => a.week === w)}
+                teamById={teamById}
+                logos={logos}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (view === "month") {
     const periods = await getMonthlyPeriods(season);

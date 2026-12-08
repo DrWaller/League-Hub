@@ -383,6 +383,48 @@ export async function deleteTrade(id: number) {
 
 // --- Monthly periods ---
 
+export async function getSeasonWeeklyAwards(season: number): Promise<WeeklyAward[]> {
+  try {
+    await ensureSchema();
+    const { rows } = await sql`
+      SELECT season, week, category, player_name, team_id, note
+      FROM weekly_awards WHERE season = ${season} ORDER BY week DESC;
+    `;
+    return rows.map((r) => ({
+      season: r.season as number,
+      week: r.week as number,
+      category: r.category as AwardCategory,
+      playerName: r.player_name as string,
+      teamId: (r.team_id as number) ?? null,
+      note: (r.note as string) ?? null,
+    }));
+  } catch (err) {
+    console.error("getSeasonWeeklyAwards failed (is Postgres connected?)", err);
+    return [];
+  }
+}
+
+export async function getSeasonMonthlyAwards(season: number): Promise<MonthlyAward[]> {
+  try {
+    await ensureSchema();
+    const { rows } = await sql`
+      SELECT season, period_label, category, player_name, team_id, note
+      FROM monthly_awards WHERE season = ${season};
+    `;
+    return rows.map((r) => ({
+      season: r.season as number,
+      periodLabel: r.period_label as string,
+      category: r.category as AwardCategory,
+      playerName: r.player_name as string,
+      teamId: (r.team_id as number) ?? null,
+      note: (r.note as string) ?? null,
+    }));
+  } catch (err) {
+    console.error("getSeasonMonthlyAwards failed (is Postgres connected?)", err);
+    return [];
+  }
+}
+
 export async function getMonthlyPeriods(season?: number): Promise<MonthlyPeriod[]> {
   try {
     await ensureSchema();
