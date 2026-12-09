@@ -35,6 +35,7 @@ const NAV: Entry[] = [
     ],
   },
   { label: "Player Cards", href: "/players" },
+  { label: "PWHL", href: "/pwhl" },
   {
     label: "League",
     items: [
