@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { getWeekCalendar } from "./week-calendar";
-import { NIGHT_RECORDS_FROM_SEASON } from "./records-config";
+import { NIGHT_RECORDS_FROM_SEASON, LEAGUE_FIRST_NIGHT } from "./records-config";
 import { isMonsterNight, type BlurbKind, type NightlyBlurb } from "./nightly-blurbs";
 
 // Table is created on first use, like the rest of the hub's tables.
@@ -127,6 +127,7 @@ export async function getNight(season: number, date?: string): Promise<StoredNig
 // Nights before the league's first scoring day (the "opening night" saved on the admin Week Days page) are
 // pre-season for the league, so the award races skip them. No saved calendar means no cutoff.
 async function nightFloor(season: number): Promise<string> {
+  if (LEAGUE_FIRST_NIGHT[season]) return LEAGUE_FIRST_NIGHT[season];
   const cal = await getWeekCalendar(season);
   return cal?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(cal.startDate) ? cal.startDate : "";
 }
