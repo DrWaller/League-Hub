@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { getWeekCalendar } from "./week-calendar";
 import { NIGHT_RECORDS_FROM_SEASON } from "./records-config";
 import { isMonsterNight, type BlurbKind, type NightlyBlurb } from "./nightly-blurbs";
 
@@ -123,6 +124,13 @@ export async function getNight(season: number, date?: string): Promise<StoredNig
   }
 }
 
+// Nights before the league's first scoring day (the "opening night" saved on the admin Week Days page) are
+// pre-season for the league, so the award races skip them. No saved calendar means no cutoff.
+async function nightFloor(season: number): Promise<string> {
+  const cal = await getWeekCalendar(season);
+  return cal?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(cal.startDate) ? cal.startDate : "";
+}
+
 export interface MonsterCount {
   playerId: number;
   name: string;
@@ -140,10 +148,11 @@ export interface MonsterCount {
 export async function getMonsterCounts(season: number): Promise<MonsterCount[]> {
   try {
     await ensureTable();
+    const floor = await nightFloor(season);
     const r = await sql`
       SELECT player_id, team_id, team_name, player_name, position, points, night_date
       FROM nightly_blurbs
-      WHERE season = ${season}
+      WHERE season = ${season} AND night_date >= ${floor}
       ORDER BY night_date ASC;
     `;
     const byPlayer = new Map<number, MonsterCount>();
@@ -186,10 +195,11 @@ export interface BigNight {
 export async function getBiggestNights(season: number, limit = 5): Promise<BigNight[]> {
   try {
     await ensureTable();
+    const floor = await nightFloor(season);
     const r = await sql`
       SELECT player_id, player_name, position, team_id, team_name, points, night_date, stat_line
       FROM nightly_blurbs
-      WHERE season = ${season}
+      WHERE season = ${season} AND night_date >= ${floor}
       ORDER BY points DESC, night_date ASC
       LIMIT ${limit};
     `;
@@ -264,9 +274,10 @@ export interface BigTeamNight {
 export async function getBiggestTeamNights(season: number, limit = 5): Promise<BigTeamNight[]> {
   try {
     await ensureTeamTable();
+    const floor = await nightFloor(season);
     const r = await sql`
       SELECT team_id, team_name, points, night_date FROM team_nightly
-      WHERE season = ${season}
+      WHERE season = ${season} AND night_date >= ${floor}
       ORDER BY points DESC, night_date ASC
       LIMIT ${limit};
     `;

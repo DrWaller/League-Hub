@@ -96,11 +96,42 @@ function Chevron() {
 
 const SUMMARY = "flex cursor-pointer list-none items-center justify-between py-2.5 text-xs font-semibold uppercase tracking-widest text-[#9FB3C8] [&::-webkit-details-marker]:hidden";
 
+// Each race loads its top 10; the card shows 5 and keeps 6-10 behind a dropdown.
+const TOP = 10;
+
 // winners: "2026: Nathan MacKinnon", newest first.
 function Card({ title, blurb, winners, rows, note, dl }: { title: string; blurb: string; winners?: string[]; rows: Row[]; note?: string; dl?: string }) {
-  const [lead, ...rest] = rows;
+  const [lead, ...others] = rows;
+  const rest = others.slice(0, 4); // the usual top 5
+  const more = others.slice(4); // 6th and beyond, behind the dropdown
   const champ = winners?.[0]?.match(/^(\d{4}):\s*(.*)$/);
   const bullets = ruleBullets(title, blurb);
+  const renderRow = (r: Row, i: number) => (
+            <div key={r.key} className="rounded-lg border border-[#2A4E75] bg-[#173454] px-3 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-5 shrink-0 text-center">
+                  <div className={`font-display text-2xl leading-none ${RANK_COLOR[i + 1] ?? RANK_COLOR[4]}`}>{r.rank}</div>
+                  <div className="text-[10px] mt-0.5"><Move rank={r.rank} prev={r.prev} /></div>
+                </div>
+                <div className="shrink-0"><Face r={r} size={40} /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-display text-base leading-tight">{r.name}</div>
+                  {r.when && <span className="inline-block rounded-full bg-white/15 px-2 py-px text-[11px] font-semibold">{r.when}</span>}
+                  <div className="text-xs text-[#B8C7D6]">{r.sub}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-display text-xl leading-none">{splitValue(r.value)[0]}</div>
+                  <div className="text-[10px] uppercase tracking-widest text-[#9FB3C8] mt-1">{splitValue(r.value)[1]}</div>
+                  <div className="text-[12px] font-semibold text-[#FF8FA0]">{r.gap}</div>
+                </div>
+              </div>
+              {r.share !== undefined && (
+                <div className="mt-2 ml-8 h-1 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#5B86B3]" style={{ width: `${Math.max(3, Math.min(100, r.share * 100))}%` }} />
+                </div>
+              )}
+            </div>
+  );
   return (
     <div className="rounded-lg overflow-hidden bg-[#0A1624] text-white border border-[#2A4E75]">
       <div className="bg-[#0F2B47] border-b-4 border-center-red px-4 pt-3.5 pb-1.5">
@@ -163,32 +194,15 @@ function Card({ title, blurb, winners, rows, note, dl }: { title: string; blurb:
               <div className="text-[11px] text-[#E6ECF3]">{lead.gap}</div>
             </div>
           </div>
-          {rest.map((r, i) => (
-            <div key={r.key} className="rounded-lg border border-[#2A4E75] bg-[#173454] px-3 py-2.5">
-              <div className="flex items-center gap-3">
-                <div className="w-5 shrink-0 text-center">
-                  <div className={`font-display text-2xl leading-none ${RANK_COLOR[i + 1] ?? RANK_COLOR[4]}`}>{r.rank}</div>
-                  <div className="text-[10px] mt-0.5"><Move rank={r.rank} prev={r.prev} /></div>
-                </div>
-                <div className="shrink-0"><Face r={r} size={40} /></div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-display text-base leading-tight">{r.name}</div>
-                  {r.when && <span className="inline-block rounded-full bg-white/15 px-2 py-px text-[11px] font-semibold">{r.when}</span>}
-                  <div className="text-xs text-[#B8C7D6]">{r.sub}</div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="font-display text-xl leading-none">{splitValue(r.value)[0]}</div>
-                  <div className="text-[10px] uppercase tracking-widest text-[#9FB3C8] mt-1">{splitValue(r.value)[1]}</div>
-                  <div className="text-[12px] font-semibold text-[#FF8FA0]">{r.gap}</div>
-                </div>
-              </div>
-              {r.share !== undefined && (
-                <div className="mt-2 ml-8 h-1 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-[#5B86B3]" style={{ width: `${Math.max(3, Math.min(100, r.share * 100))}%` }} />
-                </div>
-              )}
-            </div>
-          ))}
+          {rest.map(renderRow)}
+          {more.length > 0 && (
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-[#2A4E75] bg-[#10263F] py-2.5 text-xs font-semibold uppercase tracking-widest text-[#9FB3C8] [&::-webkit-details-marker]:hidden">
+                Show top {rows.length} <Chevron />
+              </summary>
+              <div className="space-y-2 pt-2">{more.map((r, i) => renderRow(r, i + 4))}</div>
+            </details>
+          )}
         </div>
       )}
     </div>
@@ -243,7 +257,7 @@ export default async function SeasonAwardsView() {
 
   let races: Awaited<ReturnType<typeof getPlayerRaces>> = [];
   try {
-    races = await getPlayerRaces(meta.season);
+    races = await getPlayerRaces(meta.season, undefined, TOP);
   } catch {
     /* shown as empty cards */
   }
@@ -256,33 +270,33 @@ export default async function SeasonAwardsView() {
 
   let tandems: ReturnType<typeof buildTandems> = [];
   try {
-    tandems = buildTandems(await getAllStored(meta.season));
+    tandems = buildTandems(await getAllStored(meta.season), TOP);
   } catch {
     /* empty */
   }
   let sleepers: Awaited<ReturnType<typeof getSleepingBeauty>> = [];
   try {
-    sleepers = await getSleepingBeauty(meta.season);
+    sleepers = await getSleepingBeauty(meta.season, TOP);
   } catch {
     /* empty: the draft may not be stored yet */
   }
   let bestPicks: Awaited<ReturnType<typeof getBestDraftPick>> = [];
   try {
-    bestPicks = await getBestDraftPick(meta.season);
+    bestPicks = await getBestDraftPick(meta.season, TOP);
   } catch {
     /* empty */
   }
   let pickups: PickupLogEntry[] = [];
   try {
     const log = await getPickupLog(meta.season);
-    if (log) pickups = log.slice(0, 5);
+    if (log) pickups = log.slice(0, TOP);
     else notes.push("Free-agent adds need the Week Days calendar saved (admin: Week Days)");
   } catch {
     /* empty */
   }
   let monsters: Awaited<ReturnType<typeof getMonsterCounts>> = [];
   try {
-    monsters = (await getMonsterCounts(meta.season)).slice(0, 5);
+    monsters = (await getMonsterCounts(meta.season)).slice(0, TOP);
   } catch {
     /* empty */
   }
@@ -293,19 +307,19 @@ export default async function SeasonAwardsView() {
   try {
     const periods = await getMonthlyPeriods(meta.season);
     teamMonthsSource = periods;
-    [bigNights, bigWeeks, bigMonths] = await Promise.all([getBiggestNights(meta.season, 5), getBiggestWeeks(meta.season, 5), getBiggestMonths(meta.season, periods, 5)]);
+    [bigNights, bigWeeks, bigMonths] = await Promise.all([getBiggestNights(meta.season, TOP), getBiggestWeeks(meta.season, TOP), getBiggestMonths(meta.season, periods, TOP)]);
   } catch {
     /* empty */
   }
-  const teamNights = await getBiggestTeamNights(meta.season, 5);
-  const teamWeeks = biggestTeamWeeks(matchups, 5);
-  const teamMonths = biggestTeamMonths(matchups, teamMonthsSource, 5);
+  const teamNights = await getBiggestTeamNights(meta.season, TOP);
+  const teamWeeks = biggestTeamWeeks(matchups, TOP);
+  const teamMonths = biggestTeamMonths(matchups, teamMonthsSource, TOP);
   let trends: ReturnType<typeof buildTrendAwards> = [];
   try {
     const poolRows = await loadPoolStats(meta.season);
     const slots = await fetchLineupSlots(meta.season).catch(() => null);
     const rookies = await loadNhlRookies(meta.season, meta.season).catch(() => null);
-    trends = buildTrendAwards(poolRows, meta.season, 5, { counts: slots, teamCount: teams.length }, undefined, rookies);
+    trends = buildTrendAwards(poolRows, meta.season, TOP, { counts: slots, teamCount: teams.length }, undefined, rookies);
   } catch {
     /* empty */
   }
@@ -325,7 +339,7 @@ export default async function SeasonAwardsView() {
 
   const byRecord = [...teams].sort((a, b) => b.wins - b.losses - (a.wins - a.losses) || b.pointsFor - a.pointsFor);
   const byPoints = [...teams].sort((a, b) => b.pointsFor - a.pointsFor);
-  const top5 = <T,>(a: T[]) => a.slice(0, 5);
+  const top5 = <T,>(a: T[]) => a.slice(0, TOP);
 
   const playerCards = races.map((r) => {
     const lead = r.entries[0];
