@@ -193,14 +193,17 @@ export interface BigNight {
 
 // "Biggest Night": the highest single-night fantasy scores of the season, any player, rostered or not.
 // Only nights the nightly job saved can appear (every night that matters is a Big Night anyway).
-export async function getBiggestNights(season: number, limit = 5): Promise<BigNight[]> {
+// `group` narrows it to forwards (C/LW/RW), defensemen (D) or goalies (G); leave it out for every position.
+export async function getBiggestNights(season: number, limit = 5, group?: "F" | "D" | "G"): Promise<BigNight[]> {
   try {
     await ensureTable();
     const floor = await nightFloor(season);
+    const positions = group === "F" ? "C,LW,RW,F,W,L,R" : group === "D" ? "D" : group === "G" ? "G" : "";
     const r = await sql`
       SELECT player_id, player_name, position, team_id, team_name, points, night_date, stat_line
       FROM nightly_blurbs
       WHERE season = ${season} AND night_date >= ${floor}
+        AND (${positions} = '' OR position = ANY(string_to_array(${positions}, ',')))
       ORDER BY points DESC, night_date ASC
       LIMIT ${limit};
     `;

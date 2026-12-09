@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 const pts = (n: number) => n.toFixed(2);
 
-const RACES = ["presidents", "points", "hardluck", "jennings", "sleeping", "bestpick", "pickup", "breakout", "bounce", "improved", "calder", "monster", "night", "week", "month", "mgrnight", "mgrweek", "mgrmonth"] as const;
+const RACES = ["presidents", "points", "hardluck", "jennings", "sleeping", "bestpick", "pickup", "breakout", "bounce", "improved", "calder", "monster", "night", "night-f", "night-d", "night-g", "week", "month", "mgrnight", "mgrweek", "mgrmonth"] as const;
 
 // One graphic per remaining season-long race (the player races use award-watch, lineup efficiency uses
 // lineup-season). Reads only what is already saved (no ESPN syncing), so making a graphic costs one render:
@@ -110,11 +110,13 @@ export async function GET(req: NextRequest) {
         sub: `${m.position} - ${m.teamName || name(m.teamId)} - best night ${pts(m.best)}`,
         value: `${m.nights}`, gap: i === 0 ? `night${m.nights === 1 ? "" : "s"} - ${pts(m.total)} pts` : `-${list[0].nights - m.nights}`,
       }));
-    } else if (race === "night") {
-      title = "Biggest Night";
-      tagline = "Biggest single-night fantasy score";
+    } else if (race === "night" || race.startsWith("night-")) {
+      const group = race === "night-f" ? "F" : race === "night-d" ? "D" : race === "night-g" ? "G" : undefined;
+      const who = group === "F" ? "Forwards" : group === "D" ? "Defensemen" : group === "G" ? "Goalies" : "";
+      title = group ? `Biggest Night: ${who}` : "Biggest Night";
+      tagline = group ? `Biggest single-night fantasy score by ${group === "F" ? "a forward" : group === "D" ? "a defenseman" : "a goalie"}` : "Biggest single-night fantasy score";
       empty = "No nights saved yet.";
-      const list = await getBiggestNights(meta.season, 5);
+      const list = await getBiggestNights(meta.season, 5, group);
       rows = list.map((n, i) => ({
         rank: i + 1, name: n.name, playerId: n.playerId,
         sub: `${n.position} - ${n.teamName || name(n.teamId)} - ${prettyDate(n.date)}${n.statLine ? ` - ${n.statLine}` : ""}`,

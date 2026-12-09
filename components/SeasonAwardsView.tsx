@@ -65,6 +65,9 @@ const TAGLINES: Record<string, string> = {
   "Best Pickup": "Best free-agent or waiver add",
   "Fantasy Monster": "Most Monster Nights",
   "Biggest Night": "Biggest single-night score",
+  "Biggest Night: Forwards": "Biggest single-night score by a forward",
+  "Biggest Night: Defensemen": "Biggest single-night score by a defenseman",
+  "Biggest Night: Goalies": "Biggest single-night score by a goalie",
   "Biggest Week": "Biggest single-week VOR",
   "Biggest Month": "Biggest monthly VOR",
   "Manager's Biggest Night": "Most points by a team in one night",
@@ -311,6 +314,26 @@ export default async function SeasonAwardsView() {
   } catch {
     /* empty */
   }
+  let nightsF: typeof bigNights = [];
+  let nightsD: typeof bigNights = [];
+  let nightsG: typeof bigNights = [];
+  try {
+    [nightsF, nightsD, nightsG] = await Promise.all([getBiggestNights(meta.season, TOP, "F"), getBiggestNights(meta.season, TOP, "D"), getBiggestNights(meta.season, TOP, "G")]);
+  } catch {
+    /* empty */
+  }
+  const nightRows = (list: typeof bigNights): Row[] =>
+    list.map((n, i) => ({
+      key: `${n.playerId}-${n.date}`,
+      name: n.name,
+      when: prettyDate(n.date),
+      sub: `${n.position} · ${n.teamName || name(n.teamId)}${n.statLine ? ` · ${n.statLine}` : ""}`,
+      value: `${pts(n.points)} pts`,
+      gap: i === 0 ? "record" : `-${pts(list[0].points - n.points)}`,
+      rank: i + 1,
+      playerId: n.playerId,
+      share: list[0].points > 0 ? n.points / list[0].points : undefined,
+    }));
   const teamNights = await getBiggestTeamNights(meta.season, TOP);
   const teamWeeks = biggestTeamWeeks(matchups, TOP);
   const teamMonths = biggestTeamMonths(matchups, teamMonthsSource, TOP);
@@ -491,6 +514,27 @@ export default async function SeasonAwardsView() {
             share: bigNights[0].points > 0 ? n.points / bigNights[0].points : undefined,
           }))}
           note="No nights saved yet."
+        />
+        <Card
+          title="Biggest Night: Forwards"
+          dl="/api/cards/award-race?race=night-f"
+          blurb="The biggest single-night fantasy score by a forward (C, LW or RW) this season, rostered or not."
+          rows={nightRows(nightsF)}
+          note="No forward nights saved yet."
+        />
+        <Card
+          title="Biggest Night: Defensemen"
+          dl="/api/cards/award-race?race=night-d"
+          blurb="The biggest single-night fantasy score by a defenseman this season, rostered or not."
+          rows={nightRows(nightsD)}
+          note="No defenseman nights saved yet."
+        />
+        <Card
+          title="Biggest Night: Goalies"
+          dl="/api/cards/award-race?race=night-g"
+          blurb="The biggest single-night fantasy score by a goalie this season, rostered or not."
+          rows={nightRows(nightsG)}
+          note="No goalie nights saved yet."
         />
         <Card
           title="Biggest Week"
