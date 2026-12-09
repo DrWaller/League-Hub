@@ -18,6 +18,7 @@ import { checkHeadshots } from "@/lib/headshots";
 import { loadLogoData } from "@/lib/og-team-logo";
 import { renderPortraitRace, type RaceRow } from "@/lib/race-image";
 import { seasonFooter } from "@/lib/portrait-graphics";
+import { getBiggestNightVor } from "@/lib/night-vor";
 import { captionResponse } from "@/lib/captions";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 const pts = (n: number) => n.toFixed(2);
 
-const RACES = ["presidents", "points", "hardluck", "jennings", "sleeping", "bestpick", "pickup", "breakout", "bounce", "improved", "calder", "monster", "night", "night-f", "night-d", "night-g", "week", "month", "mgrnight", "mgrweek", "mgrmonth"] as const;
+const RACES = ["presidents", "points", "hardluck", "jennings", "sleeping", "bestpick", "pickup", "breakout", "bounce", "improved", "calder", "monster", "night", "night-vor", "night-f", "night-d", "night-g", "week", "month", "mgrnight", "mgrweek", "mgrmonth"] as const;
 
 // One graphic per remaining season-long race (the player races use award-watch, lineup efficiency uses
 // lineup-season). Reads only what is already saved (no ESPN syncing), so making a graphic costs one render:
@@ -109,6 +110,16 @@ export async function GET(req: NextRequest) {
         rank: i + 1, name: m.name, playerId: m.playerId,
         sub: `${m.position} - ${m.teamName || name(m.teamId)} - best night ${pts(m.best)}`,
         value: `${m.nights}`, gap: i === 0 ? `night${m.nights === 1 ? "" : "s"} - ${pts(m.total)} pts` : `-${list[0].nights - m.nights}`,
+      }));
+    } else if (race === "night-vor") {
+      title = "Biggest Night VOR";
+      tagline = "Biggest single-night score above replacement";
+      empty = "No nights saved yet, or no weekly replacement levels saved. Open Award Races once first.";
+      const list = await getBiggestNightVor(meta.season, 5);
+      rows = list.map((n, i) => ({
+        rank: i + 1, name: n.name, playerId: n.playerId,
+        sub: `${n.position} - ${n.teamName || name(n.teamId)} - ${prettyDate(n.date)}${n.statLine ? ` - ${n.statLine}` : ""}`,
+        value: `${n.vor >= 0 ? "+" : ""}${pts(n.vor)}`, gap: i === 0 ? `VOR - ${pts(n.points)} pts` : `-${pts(list[0].vor - n.vor)}`,
       }));
     } else if (race === "night" || race.startsWith("night-")) {
       const group = race === "night-f" ? "F" : race === "night-d" ? "D" : race === "night-g" ? "G" : undefined;

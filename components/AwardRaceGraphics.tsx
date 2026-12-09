@@ -18,6 +18,7 @@ const RACES: { key: string; title: string; url: string }[] = [
   { key: "bestpick", title: "Best Draft Pick", url: "/api/admin/graphics/award-race?race=bestpick" },
   { key: "monster", title: "Fantasy Monster", url: "/api/admin/graphics/award-race?race=monster" },
   { key: "night", title: "Biggest Night", url: "/api/admin/graphics/award-race?race=night" },
+  { key: "night-vor", title: "Biggest Night VOR", url: "/api/admin/graphics/award-race?race=night-vor" },
   { key: "night-f", title: "Biggest Night: Forwards", url: "/api/admin/graphics/award-race?race=night-f" },
   { key: "night-d", title: "Biggest Night: Defensemen", url: "/api/admin/graphics/award-race?race=night-d" },
   { key: "night-g", title: "Biggest Night: Goalies", url: "/api/admin/graphics/award-race?race=night-g" },

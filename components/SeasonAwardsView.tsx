@@ -16,6 +16,7 @@ import { addedLabel } from "@/lib/roster-moves";
 import { runPickupSyncStep } from "@/lib/pickup-sync";
 import { getPickupLog, type PickupLogEntry } from "@/lib/best-pickup";
 import { getMonsterCounts, getBiggestNights, getBiggestTeamNights } from "@/lib/nightly-store";
+import { getBiggestNightVor } from "@/lib/night-vor";
 import { getBiggestWeeks, getBiggestMonths } from "@/lib/vor-store";
 import { prettyDate } from "@/lib/nightly-blurbs";
 import { biggestTeamWeeks, biggestTeamMonths } from "@/lib/manager-bests";
@@ -65,6 +66,7 @@ const TAGLINES: Record<string, string> = {
   "Best Pickup": "Best free-agent or waiver add",
   "Fantasy Monster": "Most Monster Nights",
   "Biggest Night": "Biggest single-night score",
+  "Biggest Night VOR": "Biggest single-night score above replacement",
   "Biggest Night: Forwards": "Biggest single-night score by a forward",
   "Biggest Night: Defensemen": "Biggest single-night score by a defenseman",
   "Biggest Night: Goalies": "Biggest single-night score by a goalie",
@@ -314,6 +316,12 @@ export default async function SeasonAwardsView() {
   } catch {
     /* empty */
   }
+  let nightsVor: Awaited<ReturnType<typeof getBiggestNightVor>> = [];
+  try {
+    nightsVor = await getBiggestNightVor(meta.season, TOP);
+  } catch {
+    /* empty */
+  }
   let nightsF: typeof bigNights = [];
   let nightsD: typeof bigNights = [];
   let nightsG: typeof bigNights = [];
@@ -514,6 +522,23 @@ export default async function SeasonAwardsView() {
             share: bigNights[0].points > 0 ? n.points / bigNights[0].points : undefined,
           }))}
           note="No nights saved yet."
+        />
+        <Card
+          title="Biggest Night VOR"
+          dl="/api/cards/award-race?race=night-vor"
+          blurb="The biggest single-night score above replacement: his points that night minus the replacement-level score for one game at his position that week (the same bar as the weekly VOR). Any player counts, rostered or not."
+          rows={nightsVor.map((n, i) => ({
+            key: `${n.playerId}-${n.date}`,
+            name: n.name,
+            when: prettyDate(n.date),
+            sub: `${n.position} · ${n.teamName || name(n.teamId)}${n.statLine ? ` · ${n.statLine}` : ""}`,
+            value: `${n.vor >= 0 ? "+" : ""}${pts(n.vor)} VOR`,
+            gap: i === 0 ? `${pts(n.points)} pts` : `-${pts(nightsVor[0].vor - n.vor)}`,
+            rank: i + 1,
+            playerId: n.playerId,
+            share: nightsVor[0].vor > 0 ? n.vor / nightsVor[0].vor : undefined,
+          }))}
+          note="No nights saved yet, or the weekly replacement levels aren't saved yet."
         />
         <Card
           title="Biggest Night: Forwards"
