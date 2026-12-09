@@ -85,7 +85,8 @@ export async function getPwhlStandings(seasonId: string): Promise<PwhlStandingsS
   const sections = data?.[0]?.sections;
   if (!Array.isArray(sections)) return null;
   return sections.map((s: Json, i: number) => ({
-    title: String(s.title || (sections.length > 1 ? `Group ${i + 1}` : "")),
+    // The section title is blank in this feed; the conference name sits on the "name" column header.
+    title: String(s.title || s.headers?.name?.label || (sections.length > 1 ? `Group ${i + 1}` : "")),
     teams: (s.data ?? []).map((d: Json): PwhlTeamRow => {
       const r = d.row ?? {};
       return {
