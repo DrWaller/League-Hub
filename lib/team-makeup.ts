@@ -376,7 +376,7 @@ const GROUPS: Group[] = ["F", "D", "G"];
 const GROUP_NAME: Record<Group, string> = { F: "forwards", D: "defence", G: "goaltending" };
 
 // Points per game above the starter line for his position (null when he can't be counted: IR or unrated).
-function valueOver(p: MakeupPlayer, line: number): number | null {
+export function valueOver(p: MakeupPlayer, line: number): number | null {
   if (p.slot === "IR" || p.est === null) return null;
   let v = p.est;
   if (p.group !== "G" && p.l30 && p.l30.gp >= 5 && p.l30.gp < p.gp) v = 0.7 * v + 0.3 * p.l30.avg;
@@ -384,11 +384,11 @@ function valueOver(p: MakeupPlayer, line: number): number | null {
 }
 
 // Bench depth counts for a little: each of a team's best non-starters above the Bench line adds this share of his points per game over that line.
-const BENCH_WEIGHT = 0.3;
+export const BENCH_WEIGHT = 0.3;
 
 // How many starters per group the league's lineup has (ESPN slot ids: 0 C, 1 LW, 2 RW, 3 F, 4 D, 5 G, 6 Util).
 // If the settings can't be read, the most players any team has in a non-bench slot stands in.
-async function startingSlots(teams: MakeupTeam[], season: number): Promise<{ F: number; D: number; G: number; util: number; bench: number }> {
+export async function startingSlots(teams: MakeupTeam[], season: number): Promise<{ F: number; D: number; G: number; util: number; bench: number }> {
   const c = await fetchLineupSlots(season).catch(() => null);
   if (c && (c[4] ?? 0) + (c[5] ?? 0) + (c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0) + (c[3] ?? 0) > 0) {
     return { F: (c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0) + (c[3] ?? 0), D: c[4] ?? 0, G: c[5] ?? 0, util: c[6] ?? 0, bench: c[7] ?? 4 };

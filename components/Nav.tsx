@@ -37,6 +37,7 @@ const NAV: Entry[] = [
       { href: "/record-watch", label: "Record Watch" },
       { href: "/got-away", label: "The One That Got Away" },
       { href: "/playoff-odds", label: "Playoff Odds" },
+      { href: "/trade-matchmaker", label: "Trade Matchmaker" },
     ],
   },
   { label: "Player Cards", href: "/players" },
