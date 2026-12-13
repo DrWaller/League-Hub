@@ -38,6 +38,7 @@ const NAV: Entry[] = [
       { href: "/got-away", label: "The One That Got Away" },
       { href: "/playoff-odds", label: "Playoff Odds" },
       { href: "/trade-matchmaker", label: "Trade Matchmaker" },
+      { href: "/draft-sheet", label: "Draft Cheat Sheet" },
     ],
   },
   { label: "Player Cards", href: "/players" },
