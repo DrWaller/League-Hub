@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { TIERS, TIER_STYLE, type Tier } from "@/lib/tier-style";
+import RankChip from "@/components/RankChip";
 import type { DirPlayer, TierDirectory } from "@/lib/team-makeup";
 
 const f2 = (n: number) => n.toFixed(2);
@@ -9,8 +10,9 @@ const PAGE = 50;
 const MIN_SEASON_GP = 10; // same minimum as the Team Makeup season rank
 const MIN_L30_GP = 5; // same minimum as the hub's L30 tier
 
-type View = "est" | "avg" | "l30" | "ly";
+type View = "val" | "est" | "avg" | "l30" | "ly";
 const VIEWS: { id: View; label: string }[] = [
+  { id: "val", label: "Value" },
   { id: "est", label: "Rating" },
   { id: "avg", label: "Season" },
   { id: "l30", label: "L30" },
@@ -24,14 +26,15 @@ const tierByCut = (v: number, c: Cut): Tier =>
 
 // The number a player is ranked on for each timeframe, or null when he can't be ranked on it (too few games, no full
 // last season, or a goalie on a per-start measure). Goalies are on points per team game, so everyone is on fantasy points per game.
-function valueFor(p: DirPlayer, view: View): number | null {
+function valueFor(p: DirPlayer, view: View, cuts: Cuts): number | null {
+  if (view === "val") return p.est === null ? null : p.est - cuts[p.group].depth; // points per game above the starter line
   if (view === "est") return p.est;
   if (view === "ly") return p.goalie ? null : p.priorAvg;
   if (view === "avg") return p.goalie ? p.goalie.perTeamGame : p.avg !== null && p.gp >= MIN_SEASON_GP ? p.avg : null;
   return p.goalie ? null : p.l30 && p.l30.gp >= MIN_L30_GP ? p.l30.avg : null;
 }
 function tierFor(p: DirPlayer, view: View, v: number, cuts: Cuts): Tier | null {
-  if (view === "est") return p.tier;
+  if (view === "est" || view === "val") return p.tier;
   return tierByCut(v, cuts[p.group]);
 }
 
@@ -42,7 +45,7 @@ function rankIn(sortedDesc: number[], v: number) {
 }
 
 export default function Rankings({ data }: { data: TierDirectory }) {
-  const [view, setView] = useState<View>("est");
+  const [view, setView] = useState<View>("val");
   const [pos, setPos] = useState("ALL");
   const [tier, setTier] = useState<Tier | "ALL">("ALL");
   const [avail, setAvail] = useState<"all" | "rostered" | "available">("all");
@@ -55,7 +58,7 @@ export default function Rankings({ data }: { data: TierDirectory }) {
   const ranked = useMemo(() => {
     const rows: { p: DirPlayer; v: number; t: Tier | null }[] = [];
     for (const p of data.players) {
-      const v = valueFor(p, view);
+      const v = valueFor(p, view, cuts);
       if (v === null || !Number.isFinite(v)) continue;
       rows.push({ p, v, t: tierFor(p, view, v, cuts) });
     }
@@ -133,6 +136,7 @@ export default function Rankings({ data }: { data: TierDirectory }) {
 
       <div className="text-xs text-muted mb-2">
         {list.length} player{list.length === 1 ? "" : "s"}
+        {view === "val" ? ` · Value = rating minus the starter line for his position group (F ${f2(cuts.F.depth)}, D ${f2(cuts.D.depth)}, G ${f2(cuts.G.depth)}): points per game above what a starter gives you` : ""}
         {view === "avg" ? " · Season needs 10+ games for skaters" : view === "l30" ? " · L30 needs 5+ games, skaters only" : view === "ly" ? " · Last yr needs a full season (20+ games), skaters only" : ""}
       </div>
 
@@ -140,7 +144,6 @@ export default function Rankings({ data }: { data: TierDirectory }) {
         {list.slice(0, shown).map((r, i) => {
           const p = r.p;
           const st = r.t ? TIER_STYLE[r.t] : null;
-          const gold = r.posRank <= 10;
           const g = p.goalie;
           return (
             <div key={p.id} className={`flex items-center gap-2 px-2.5 py-2 ${i ? "border-t border-ice-line" : ""}`} style={{ borderLeft: `4px solid ${st ? st.bg : "#CBD6E2"}` }}>
@@ -152,9 +155,7 @@ export default function Rankings({ data }: { data: TierDirectory }) {
                 <div className="flex items-baseline gap-1.5 min-w-0">
                   <span className="text-sm font-semibold truncate">{p.name}</span>
                   <span className="shrink-0 text-[11px] text-muted">{p.pos}</span>
-                  <span className={`shrink-0 text-[10px] px-1 rounded-sm font-tabular ${gold ? "bg-gold/25 text-rink font-semibold" : "bg-ice-panel text-muted"}`} title={`Ranked ${r.posRank} among ${p.pos} on this measure`}>
-                    {p.pos} #{r.posRank}
-                  </span>
+                  <RankChip rank={r.posRank} pos={p.pos} title={`Ranked ${r.posRank} among ${p.pos} on this measure`} className="shrink-0" />
                 </div>
                 <div className="text-[11px] truncate">
                   <span className="text-muted">{p.nhl} · </span>
@@ -169,7 +170,7 @@ export default function Rankings({ data }: { data: TierDirectory }) {
               </div>
               <div className="shrink-0 w-[74px] text-center">
                 <div className="text-base font-bold font-tabular rounded-md py-0.5" style={st ? { background: st.bg, color: r.t === "Superstar" ? "#FFFFFF" : st.fg } : undefined}>
-                  {f2(r.v)}
+                  {view === "val" ? (r.v >= 0 ? "+" : "−") + f2(Math.abs(r.v)) : f2(r.v)}
                 </div>
                 <div className="text-[10px] text-muted mt-0.5">{r.t ?? "–"}</div>
               </div>

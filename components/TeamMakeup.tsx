@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import TeamLogo from "@/components/TeamLogo";
+import RankChip from "@/components/RankChip";
 import { TIERS, TIER_STYLE, type Tier } from "@/lib/tier-style";
 import type { MakeupPlayer, Signal, TeamMakeup as Data } from "@/lib/team-makeup";
 
@@ -68,86 +69,87 @@ function Badge({ tier, small }: { tier: Tier | null; small?: boolean }) {
   );
 }
 
-function RankChip({ rank, pos, title }: { rank: number; pos: string; title: string }) {
+// One stat on a player row: label, number, games, and a fixed-height slot underneath for a rank chip or badge so
+// every tile lines up. The rating tile is filled with the player's tier colour.
+function Tile({ label, value, sub, below, fill, arrow, title }: { label: string; value: string; sub?: string; below?: React.ReactNode; fill?: { bg: string; fg: string } | null; arrow?: "up" | "down" | null; title?: string }) {
   return (
-    <span title={title} className={`ml-1 px-1 py-px rounded-sm ${rank <= 10 ? "bg-gold/25 text-rink font-semibold" : "bg-ice-panel text-muted"}`}>
-      {pos} #{rank}
-    </span>
+    <div className="rounded-md px-1.5 py-1.5 text-center min-w-0" style={fill ? { background: fill.bg, color: fill.fg } : undefined} title={title}>
+      <div className={`text-[10px] uppercase tracking-wide ${fill ? "opacity-80" : "text-muted"}`}>{label}</div>
+      <div className="text-lg font-bold font-tabular leading-tight">
+        {value}
+        {arrow === "up" ? <span className="text-green-700 text-sm"> ↑</span> : arrow === "down" ? <span className="text-center-red text-sm"> ↓</span> : null}
+      </div>
+      <div className={`text-[10px] font-tabular h-3 ${fill ? "opacity-80" : "text-muted"}`}>{sub ?? ""}</div>
+      <div className="mt-1 h-5 flex items-center justify-center">{below}</div>
+    </div>
   );
 }
 
 function Row({ p }: { p: MakeupPlayer }) {
   const accent = p.tier ? TIER_STYLE[p.tier].bg : "#CBD6E2";
+  const g = p.goalie;
+  const fill = p.tier ? { bg: TIER_STYLE[p.tier].bg, fg: p.tier === "Superstar" ? "#FFFFFF" : TIER_STYLE[p.tier].fg } : null;
+  const posChip =
+    p.posRank !== null ? <RankChip rank={p.posRank} pos={p.pos} title={`Rating rank: ${p.posRank} of ${p.posCount} ${p.pos} in the league (rostered and available)`} /> : null;
   return (
-    <div
-      className={`pl-3 pr-3 py-3 flex gap-3 border-l-4 ${p.slot === "IR" ? "opacity-70" : ""} ${p.signal === "Drop candidate" ? "bg-center-red/5" : ""}`}
-      style={{ borderLeftColor: accent }}
-    >
-      <PlayerPhoto playerId={p.id} name={p.name} size={44} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="font-semibold truncate">{p.name}</div>
-            <div className="text-xs text-muted">
-              {p.nhl} · {p.pos}
-              {p.posRank !== null ? (
-                <span
-                  title={`Rated ${p.posRank} of ${p.posCount} ${p.pos} in the league (rostered and available)`}
-                  className={`ml-1.5 px-1.5 py-px rounded-sm font-tabular ${p.posRank <= 10 ? "bg-gold/25 text-rink font-semibold" : "bg-ice-panel text-muted"}`}
-                >
-                  {p.pos} #{p.posRank}
-                </span>
-              ) : null}
-              {p.slot !== "Lineup" ? ` · ${p.slot}` : ""}
-              {p.injury ? <span className="text-center-red"> · {p.injury}</span> : null}
-            </div>
-          </div>
-          <div className="shrink-0 text-right">
-            <Badge tier={p.tier} />
-            {p.goalie ? (
-              <>
-                <div className="text-[11px] font-semibold font-tabular mt-0.5">≈ {p.goalie.pace} pts projected</div>
-                <div className="text-[11px] text-muted font-tabular">{f2(p.goalie.perTeamGame)} per team game · {p.goalie.gamesLeft} left</div>
-              </>
-            ) : (
-              <div className="text-[11px] text-muted font-tabular mt-0.5">{p.est === null ? "no rating" : `${f2(p.est)} rating`}</div>
-            )}
+    <div className={`pl-3 pr-3 py-3 border-l-4 ${p.slot === "IR" ? "opacity-70" : ""} ${p.signal === "Drop candidate" ? "bg-center-red/5" : ""}`} style={{ borderLeftColor: accent }}>
+      <div className="flex items-center gap-3">
+        <PlayerPhoto playerId={p.id} name={p.name} size={44} />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold truncate">{p.name}</div>
+          <div className="text-xs text-muted truncate">
+            {p.nhl} · {p.pos}
+            {p.slot !== "Lineup" ? ` · ${p.slot}` : ""}
+            {p.injury ? <span className="text-center-red"> · {p.injury}</span> : null}
           </div>
         </div>
-        {p.goalie ? (
-          <div className="mt-1.5 text-xs font-tabular text-muted">
-            {f2(p.goalie.perStart)} per start · starts {Math.round(p.goalie.share * 100)}%
-            {p.goalie.starts !== null && p.goalie.teamGames !== null ? ` (${p.goalie.starts} of ${p.goalie.teamGames})` : ""}
-            {p.injury ? " · tier held while injured" : ""}
-          </div>
-        ) : null}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-tabular text-muted">
-          <span>
-            Season {p.avg === null ? "–" : f2(p.avg)} ({p.gp} gp)
-            {p.seasonRank !== null ? <RankChip rank={p.seasonRank} pos={p.pos} title={`Ranked ${p.seasonRank} of ${p.seasonCount} ${p.pos} on this season's average alone (10+ games), rostered and available`} /> : null}
-          </span>
-          {p.priorAvg !== null ? (
-            <span>
-              Last yr {f2(p.priorAvg)}
-              {p.lastRank !== null ? <RankChip rank={p.lastRank} pos={p.pos} title={`Ranked ${p.lastRank} of ${p.lastCount} ${p.pos} on last season's average (20+ games), among today's rostered and available players`} /> : null}
-            </span>
-          ) : null}
-          <span className={`inline-flex items-center gap-1 ${p.goalie ? "hidden" : ""}`}>
-            L30 {p.l30 ? `${f2(p.l30.avg)} (${p.l30.gp} gp)` : "–"}
-            {p.form ? <Badge tier={p.form} small /> : null}
-            {p.trend === "up" ? <span className="text-green-700 font-bold">↑</span> : p.trend === "down" ? <span className="text-center-red font-bold">↓</span> : null}
-          </span>
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className={`px-1.5 py-0.5 ${SIGNAL_STYLE[p.signal]}`}>{p.signal}</span>
-          <span className="text-muted">{p.why}</span>
-        </div>
-        {p.better ? (
-          <div className="mt-1 text-xs">
-            Available: <span className="font-semibold">{p.better.name}</span> ({p.better.team}) <Badge tier={p.better.tier} small /> <span className="text-muted font-tabular">{f2(p.better.est)} rating</span>
-          </div>
-        ) : null}
+        <Badge tier={p.tier} />
       </div>
+
+      {g ? (
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+          <Tile label="Projected" value={`≈${g.pace}`} sub="pts" fill={fill} below={posChip} title="His points so far plus his team's games left at his per-team-game rate" />
+          <Tile label="Per team gm" value={f2(g.perTeamGame)} sub={`${g.gamesLeft} left`} />
+          <Tile label="Per start" value={f2(g.perStart)} sub="quality" />
+          <Tile label="Starts" value={`${Math.round(g.share * 100)}%`} sub={g.starts !== null && g.teamGames !== null ? `${g.starts} of ${g.teamGames}` : ""} />
+        </div>
+      ) : (
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+          <Tile label="Rating" value={p.est === null ? "–" : f2(p.est)} sub="this + last yr" fill={fill} below={posChip} title="This season's average pulled toward last season's" />
+          <Tile
+            label="Season"
+            value={p.avg === null ? "–" : f2(p.avg)}
+            sub={`${p.gp} gp`}
+            below={p.seasonRank !== null ? <RankChip rank={p.seasonRank} pos={p.pos} title={`Ranked ${p.seasonRank} of ${p.seasonCount} ${p.pos} on this season's average alone (10+ games), rostered and available`} /> : null}
+          />
+          <Tile
+            label="L30"
+            value={p.l30 ? f2(p.l30.avg) : "–"}
+            sub={p.l30 ? `${p.l30.gp} gp` : ""}
+            arrow={p.trend}
+            below={p.form ? <Badge tier={p.form} small /> : null}
+            title="Last 30 days, with the tier that form would be"
+          />
+          <Tile
+            label="Last yr"
+            value={p.priorAvg === null ? "–" : f2(p.priorAvg)}
+            sub={p.priorAvg === null ? "" : "20+ gp"}
+            below={p.lastRank !== null ? <RankChip rank={p.lastRank} pos={p.pos} title={`Ranked ${p.lastRank} of ${p.lastCount} ${p.pos} on last season's average (20+ games), among today's rostered and available players`} /> : null}
+          />
+        </div>
+      )}
+      {g && p.injury ? <div className="mt-1.5 text-xs text-muted">Tier held while injured</div> : null}
+
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <span className={`px-1.5 py-0.5 ${SIGNAL_STYLE[p.signal]}`}>{p.signal}</span>
+        <span className="text-muted">{p.why}</span>
+      </div>
+      {p.better ? (
+        <div className="mt-1.5 text-xs flex flex-wrap items-center gap-x-1.5">
+          <span className="text-muted">Available:</span> <span className="font-semibold">{p.better.name}</span> <span className="text-muted">({p.better.team})</span> <Badge tier={p.better.tier} small />{" "}
+          <span className="text-muted font-tabular">{f2(p.better.est)} rating</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -331,7 +333,7 @@ export default function TeamMakeup({ data, selected, logos }: { data: Data; sele
             if (list.length === 0) return null;
             return (
               <div key={g} className="mb-6">
-                <h3 className="font-display text-lg mb-1">{GROUP_LABEL[g]}</h3>
+                <h3 className="font-display text-lg mb-1">{GROUP_LABEL[g]} <span className="text-sm text-muted font-sans">· {list.length}</span></h3>
                 <div className="border border-ice-line bg-white divide-y divide-ice-line">
                   {list.map((p) => (
                     <Row key={p.id} p={p} />
@@ -340,12 +342,29 @@ export default function TeamMakeup({ data, selected, logos }: { data: Data; sele
               </div>
             );
           })}
-          <p className="text-xs text-muted max-w-prose">
-            The position badge by his team (e.g. D #1) ranks his rating (this season blended with last) against every player at his position in the league, owned or available; gold means top 10. The small ranks beside Season and Last yr rank that average alone: Season needs 10+ games, Last yr 20+ (skaters only).
-            Skater rating = his average this season pulled toward last season&apos;s, so a few games don&apos;t swing it. L30 shows his last 30 days against the same cutoffs; an arrow means his form is a
-            tier or more away from his rating. Build around is Core and above, Keep is Depth or Bench, and Drop candidate is Replacement with no recent surge. Watch means the rating and the recent form disagree.
-            &quot;Available&quot; names the best free agent at his position who rates above him. Goalies are rated on points per team game: points per start (quality) times his share of his team&apos;s starts (security), so a goalie who starts more climbs; the projection is his points so far plus his team&apos;s real games left in the fantasy regular season at that rate, with his start share pulled toward last season&apos;s and capped. A hurt goalie keeps his season share so his tier holds.
-          </p>
+          <details className="text-xs text-muted max-w-prose border border-ice-line bg-white rounded-md px-3 py-2">
+            <summary className="cursor-pointer font-semibold text-rink">How to read these numbers</summary>
+            <ul className="mt-2 space-y-1.5 list-disc pl-4">
+              <li>
+                <b>Rating</b> is his average this season pulled toward last season&apos;s, so a few games don&apos;t swing it. The chip under it is his rank among every player at his exact position, owned or available.
+              </li>
+              <li>
+                <b>Season</b> and <b>Last yr</b> are those averages alone, each with its own position rank (Season needs 10+ games, Last yr 20+; skaters only).
+              </li>
+              <li>
+                <b>L30</b> is his last 30 days against the same cutoffs. The small badge is the tier that form would be, and an arrow means it&apos;s a tier or more away from his rating.
+              </li>
+              <li>
+                <b>Rank chips:</b> solid gold is top 3, navy with gold is top 10, grey is everyone else. The star marks the best at his position.
+              </li>
+              <li>
+                <b>Signals:</b> Build around is Core and above, Keep is Depth or Bench, and Drop candidate is Replacement with no recent surge. Watch means rating and recent form disagree. &quot;Available&quot; names the best free agent at his position who rates above him.
+              </li>
+              <li>
+                <b>Goalies</b> are rated on points per team game: points per start (quality) times his share of his team&apos;s starts (security). The projection is his points so far plus his team&apos;s real games left at that rate, with his start share pulled toward last season&apos;s and capped. A hurt goalie keeps his season share so his tier holds.
+              </li>
+            </ul>
+          </details>
         </section>
       )}
     </div>
