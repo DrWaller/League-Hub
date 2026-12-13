@@ -25,21 +25,21 @@ export default async function GotAwayPage() {
           </a>
           <div className="border border-ice-line bg-white divide-y divide-ice-line mb-6">
             {data.list.slice(0, 30).map((g) => (
-              <div key={`${g.playerId}-${g.pickerId}`} className="flex items-center gap-3 px-3 py-3">
-                <span className="w-5 text-center font-display text-muted shrink-0">{g.rank}</span>
-                <PlayerPhoto playerId={g.playerId} name={g.name} size={44} />
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium truncate">
+              <div key={`${g.playerId}-${g.pickerId}`} className="px-3 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="w-5 text-center font-display text-muted shrink-0">{g.rank}</span>
+                  <PlayerPhoto playerId={g.playerId} name={g.name} size={44} />
+                  <div className="min-w-0 flex-1 font-medium leading-tight">
                     {g.name} <span className="text-xs text-muted">{g.position}</span>
                   </div>
-                  <div className="text-xs text-center-red truncate">Dropped by {g.dropper} · {day(g.droppedAt)}</div>
-                  <div className="text-xs text-green-700 truncate">
+                  <div className="font-display text-2xl font-tabular shrink-0">{g.points.toFixed(1)}</div>
+                </div>
+                <div className="mt-1.5 pl-8 text-xs space-y-0.5">
+                  <div className="text-center-red">Dropped by {g.dropper} · {day(g.droppedAt)}</div>
+                  <div className="text-green-700">
                     {g.stillThere ? "Now on" : "Picked up by"} {g.picker} · {day(g.pickedAt)}
                   </div>
-                </div>
-                <div className="text-right shrink-0 font-tabular">
-                  <div className="font-display text-xl">{g.points.toFixed(1)}</div>
-                  <div className="text-[10px] text-muted">
+                  <div className="text-muted font-tabular">
                     {g.started} GP · {g.avg.toFixed(1)}/gm · {g.vor >= 0 ? "+" : ""}
                     {g.vor.toFixed(1)} VOR
                   </div>

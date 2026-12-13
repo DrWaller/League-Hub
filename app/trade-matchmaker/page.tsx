@@ -15,13 +15,13 @@ function Side({ s, logos }: { s: TradeIdea["a"]; logos: Record<number, string> }
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-1.5 text-xs text-muted mb-1.5 min-w-0">
         <TeamLogo url={logos[s.teamId]} name={s.team} size={18} />
-        <span className="truncate">{s.team} sends</span>
+        <span>{s.team} sends</span>
       </div>
       <div className="flex items-center gap-2 min-w-0">
         <PlayerPhoto playerId={p.id} name={p.name} size={40} />
         <div className="min-w-0">
-          <div className="font-medium truncate">{p.name}</div>
-          <div className="text-xs text-muted truncate">
+          <div className="font-medium">{p.name}</div>
+          <div className="text-xs text-muted">
             {p.nhl} · {p.pos}
             {t && p.tier ? (
               <span className="ml-1.5 px-1.5 rounded text-[10px] font-bold" style={{ background: t.bg, color: p.tier === "Superstar" ? "#fff" : t.fg }}>
@@ -74,9 +74,9 @@ export default async function TradeMatchmakerPage({ searchParams }: { searchPara
                     <span className="text-[10px] uppercase tracking-widest text-muted">Idea {n + 1}</span>
                     <span className="text-[10px] text-muted">Value gap {i.gap.toFixed(2)}</span>
                   </div>
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-3">
                     <Side s={i.a} logos={logos} />
-                    <span className="text-muted pt-9 shrink-0">⇄</span>
+                    <span className="text-muted sm:pt-9 shrink-0 text-center">⇄</span>
                     <Side s={i.b} logos={logos} />
                   </div>
                   <div className="text-xs text-muted mt-2">
