@@ -1,6 +1,8 @@
 import { getLeagueMeta } from "@/lib/espn";
 import { getGotAway } from "@/lib/got-away";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import TeamLogo from "@/components/TeamLogo";
+import { getTeamLogos } from "@/lib/content";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "The One That Got Away" };
@@ -9,12 +11,12 @@ const day = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "s
 
 export default async function GotAwayPage() {
   const meta = await getLeagueMeta();
-  const data = await getGotAway(meta.season).catch(() => null);
+  const [data, logos] = await Promise.all([getGotAway(meta.season).catch(() => null), getTeamLogos().catch(() => ({} as Record<number, string>))]);
   return (
     <div>
       <h1 className="font-display text-3xl mb-1">The One That Got Away</h1>
       <p className="text-muted mb-4 max-w-prose">
-        Players one manager dropped who were then picked up by someone else and put to work. Ranked by points scored in games the new team started them.
+        Each player was dropped by one manager, then picked up by a different team. The big number is the fantasy points he has scored since, in games his new team started him.
       </p>
       {!data || data.list.length === 0 ? (
         <p className="text-muted">Nothing yet: no dropped player has been picked up and started by another team (or the pickup tracking hasn&apos;t synced).</p>
@@ -32,16 +34,24 @@ export default async function GotAwayPage() {
                   <div className="min-w-0 flex-1 font-medium leading-tight">
                     {g.name} <span className="text-xs text-muted">{g.position}</span>
                   </div>
-                  <div className="font-display text-2xl font-tabular shrink-0">{g.points.toFixed(1)}</div>
+                  <div className="text-right shrink-0"><div className="font-display text-2xl font-tabular text-green-700 leading-none">{g.points.toFixed(1)}</div><div className="text-[9px] tracking-widest text-muted mt-0.5">POINTS SINCE</div></div>
                 </div>
-                <div className="mt-1.5 pl-8 text-xs space-y-0.5">
-                  <div className="text-center-red">Dropped by {g.dropper} · {day(g.droppedAt)}</div>
-                  <div className="text-green-700">
-                    {g.stillThere ? "Now on" : "Picked up by"} {g.picker} · {day(g.pickedAt)}
+                <div className="mt-2 pl-8 space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="w-[4.5rem] shrink-0 text-center rounded bg-center-red text-white text-[10px] font-bold tracking-widest py-0.5">DROPPED</span>
+                    <TeamLogo url={logos[g.dropperId]} name={g.dropper} size={20} />
+                    <span className="font-medium">{g.dropper}</span>
+                    <span className="text-xs text-muted">{day(g.droppedAt)}</span>
                   </div>
-                  <div className="text-muted font-tabular">
-                    {g.started} GP · {g.avg.toFixed(1)}/gm · {g.vor >= 0 ? "+" : ""}
-                    {g.vor.toFixed(1)} VOR
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="w-[4.5rem] shrink-0 text-center rounded bg-green-700 text-white text-[10px] font-bold tracking-widest py-0.5">{g.stillThere ? "NOW ON" : "PICKED UP"}</span>
+                    <TeamLogo url={logos[g.pickerId]} name={g.picker} size={20} />
+                    <span className="font-medium">{g.picker}</span>
+                    <span className="text-xs text-muted">{day(g.pickedAt)}</span>
+                  </div>
+                  <div className="text-xs text-muted font-tabular">
+                    {g.started} games started · {g.avg.toFixed(1)} pts/gm · {g.vor >= 0 ? "+" : ""}
+                    {g.vor.toFixed(1)} value over replacement
                   </div>
                 </div>
               </div>
