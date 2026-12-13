@@ -1,0 +1,169 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import RankChip from "@/components/RankChip";
+import { TIER_STYLE } from "@/lib/tier-style";
+import type { DirPlayer, TierDirectory } from "@/lib/team-makeup";
+
+const f2 = (n: number) => n.toFixed(2);
+const PAGE = 40;
+const MIN_SEASON_GP = 10; // same minimum as the Team Makeup season rank (last season's average already needs 20+ gp)
+const POSITIONS = ["ALL", "C", "LW", "RW", "D"];
+const DEPTHS = [30, 60, 100, 0]; // only players who were within this rank at his position in either season (0 = everyone)
+
+// 1 + how many on the same list are strictly higher, so ties share a rank.
+function rankIn(sortedDesc: number[], v: number) {
+  const i = sortedDesc.findIndex((x) => x <= v);
+  return i < 0 ? sortedDesc.length : i + 1;
+}
+
+interface Move {
+  p: DirPlayer;
+  last: number;
+  now: number;
+  change: number; // positive = climbed the position ranks
+  lastCount: number;
+  nowCount: number;
+}
+
+export default function Movers({ data }: { data: TierDirectory }) {
+  const [dir, setDir] = useState<"up" | "down">("up");
+  const [pos, setPos] = useState("ALL");
+  const [avail, setAvail] = useState<"all" | "rostered" | "available">("all");
+  const [depth, setDepth] = useState(60);
+  const [shown, setShown] = useState(PAGE);
+
+  // Position rank on last season's average vs this season's average alone, among every skater at his exact position
+  // (rostered and available). Goalies are left out: their per-start and per-team-game numbers can't be compared.
+  const moves = useMemo(() => {
+    const skaters = data.players.filter((p) => !p.goalie);
+    const lastBy = new Map<string, number[]>();
+    const nowBy = new Map<string, number[]>();
+    for (const p of skaters) {
+      if (p.priorAvg !== null) lastBy.set(p.pos, [...(lastBy.get(p.pos) ?? []), p.priorAvg]);
+      if (p.avg !== null && p.gp >= MIN_SEASON_GP) nowBy.set(p.pos, [...(nowBy.get(p.pos) ?? []), p.avg]);
+    }
+    for (const l of [...lastBy.values(), ...nowBy.values()]) l.sort((a, b) => b - a);
+    const out: Move[] = [];
+    for (const p of skaters) {
+      if (p.priorAvg === null || p.avg === null || p.gp < MIN_SEASON_GP) continue;
+      const lastList = lastBy.get(p.pos)!;
+      const nowList = nowBy.get(p.pos)!;
+      const last = rankIn(lastList, p.priorAvg);
+      const now = rankIn(nowList, p.avg);
+      out.push({ p, last, now, change: last - now, lastCount: lastList.length, nowCount: nowList.length });
+    }
+    return out;
+  }, [data.players]);
+
+  const list = useMemo(() => {
+    const rows = moves.filter(
+      (m) =>
+        (pos === "ALL" || m.p.pos === pos) &&
+        (avail === "all" || (avail === "rostered" ? m.p.owner !== null : m.p.owner === null)) &&
+        (depth === 0 || Math.min(m.last, m.now) <= depth) &&
+        (dir === "up" ? m.change > 0 : m.change < 0),
+    );
+    return rows.sort((a, b) => (dir === "up" ? b.change - a.change : a.change - b.change) || a.now - b.now);
+  }, [moves, pos, avail, depth, dir]);
+
+  const seg = (on: boolean) => `px-3 py-1.5 text-sm border-r border-ice-line last:border-r-0 ${on ? "bg-rink text-ice" : "bg-white hover:bg-ice-panel"}`;
+  const reset = () => setShown(PAGE);
+
+  return (
+    <div>
+      <p className="text-xs text-muted mb-3 max-w-prose">
+        How far each skater&apos;s rank at his exact position moved from last season&apos;s average to this season&apos;s average alone. Players need a full last season (20+ games) and 10+ games this season. Goalies aren&apos;t included.
+      </p>
+      <div className="flex flex-wrap gap-2 mb-2">
+        <div className="flex border border-ice-line rounded-lg overflow-hidden">
+          <button onClick={() => { setDir("up"); reset(); }} className={seg(dir === "up")}>
+            ▲ Risers
+          </button>
+          <button onClick={() => { setDir("down"); reset(); }} className={seg(dir === "down")}>
+            ▼ Fallers
+          </button>
+        </div>
+        <div className="flex border border-ice-line rounded-lg overflow-hidden">
+          {(["all", "rostered", "available"] as const).map((a) => (
+            <button key={a} onClick={() => { setAvail(a); reset(); }} className={seg(avail === a)}>
+              {a === "all" ? "All" : a === "rostered" ? "Rostered" : "Available"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {POSITIONS.map((x) => (
+          <button key={x} onClick={() => { setPos(x); reset(); }} className={`text-xs px-2.5 py-1 rounded-full border ${pos === x ? "bg-rink text-ice border-rink" : "bg-white border-ice-line hover:bg-ice-panel"}`}>
+            {x === "ALL" ? "All positions" : x}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 mb-3">
+        <span className="text-xs text-muted">Ranked within</span>
+        {DEPTHS.map((d) => (
+          <button key={d} onClick={() => { setDepth(d); reset(); }} className={`text-xs px-2.5 py-1 rounded-full border ${depth === d ? "bg-rink text-ice border-rink" : "bg-white border-ice-line hover:bg-ice-panel"}`}>
+            {d === 0 ? "Everyone" : `Top ${d}`}
+          </button>
+        ))}
+        <span className="text-xs text-muted">in either season</span>
+      </div>
+
+      <div className="text-xs text-muted mb-2">
+        {list.length} player{list.length === 1 ? "" : "s"}
+      </div>
+
+      <div className="border border-ice-line bg-white rounded-lg overflow-hidden">
+        {list.slice(0, shown).map((m, i) => {
+          const p = m.p;
+          const st = p.tier ? TIER_STYLE[p.tier] : null;
+          const up = m.change > 0;
+          return (
+            <div key={p.id} className={`flex items-center gap-2 px-2.5 py-2 ${i ? "border-t border-ice-line" : ""}`} style={{ borderLeft: `4px solid ${st ? st.bg : "#CBD6E2"}` }}>
+              <div className={`w-10 shrink-0 text-center ${up ? "text-green-700" : "text-center-red"}`}>
+                <div className="text-base font-bold font-tabular leading-none">
+                  {up ? "▲" : "▼"}
+                  {Math.abs(m.change)}
+                </div>
+                <div className="text-[9px] uppercase tracking-wide opacity-70">spots</div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  <span className="text-sm font-semibold truncate">{p.name}</span>
+                  <span className="shrink-0 text-[11px] text-muted">{p.pos}</span>
+                </div>
+                <div className="text-[11px] truncate">
+                  <span className="text-muted">{p.nhl} · </span>
+                  {p.owner ? <span className="text-rink">{p.owner}</span> : <span className="text-green-700 font-semibold">{p.status}</span>}
+                  {p.injury ? <span className="text-center-red"> · {p.injury}</span> : null}
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <RankChip rank={m.last} pos={p.pos} title={`Last season: ${m.last} of ${m.lastCount} ${p.pos}`} />
+                  <span className="text-muted text-xs">→</span>
+                  <RankChip rank={m.now} pos={p.pos} title={`This season: ${m.now} of ${m.nowCount} ${p.pos}`} />
+                </div>
+                <div className="text-[11px] text-muted font-tabular mt-0.5">
+                  {f2(p.priorAvg!)} last yr → {f2(p.avg!)} this season ({p.gp} gp)
+                </div>
+              </div>
+              <div className="shrink-0 w-[74px] text-center">
+                {st ? (
+                  <div className="text-xs font-semibold rounded-md py-1" style={{ background: st.bg, color: p.tier === "Superstar" ? "#FFFFFF" : st.fg }}>
+                    {p.tier}
+                  </div>
+                ) : null}
+                <div className="text-[10px] text-muted mt-0.5">{p.est === null ? "" : `${f2(p.est)} rating`}</div>
+              </div>
+            </div>
+          );
+        })}
+        {list.length === 0 ? <div className="px-3 py-6 text-sm text-muted text-center">No players match these filters.</div> : null}
+      </div>
+      {shown < list.length ? (
+        <button onClick={() => setShown(shown + PAGE)} className="mt-3 w-full py-2 text-sm border border-ice-line rounded-lg bg-white hover:bg-ice-panel">
+          Show more ({list.length - shown} left)
+        </button>
+      ) : null}
+    </div>
+  );
+}

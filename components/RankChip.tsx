@@ -3,7 +3,7 @@
 export default function RankChip({ rank, pos, title, className = "" }: { rank: number; pos: string; title?: string; className?: string }) {
   const style =
     rank <= 3
-      ? "bg-gold text-rink font-bold shadow-sm"
+      ? "bg-gold text-rink font-bold ring-1 ring-rink/40"
       : rank <= 10
         ? "bg-rink text-gold font-semibold ring-1 ring-gold/50"
         : "bg-ice-panel text-muted font-medium";

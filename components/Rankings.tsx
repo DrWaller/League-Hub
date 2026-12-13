@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { TIERS, TIER_STYLE, type Tier } from "@/lib/tier-style";
 import RankChip from "@/components/RankChip";
+import Movers from "@/components/Movers";
 import type { DirPlayer, TierDirectory } from "@/lib/team-makeup";
 
 const f2 = (n: number) => n.toFixed(2);
@@ -45,6 +46,7 @@ function rankIn(sortedDesc: number[], v: number) {
 }
 
 export default function Rankings({ data }: { data: TierDirectory }) {
+  const [tab, setTab] = useState<"rank" | "moves">("rank");
   const [view, setView] = useState<View>("val");
   const [pos, setPos] = useState("ALL");
   const [tier, setTier] = useState<Tier | "ALL">("ALL");
@@ -84,6 +86,18 @@ export default function Rankings({ data }: { data: TierDirectory }) {
   const reset = () => setShown(PAGE);
 
   return (
+    <div>
+      <div className="flex border border-ice-line rounded-lg overflow-hidden mb-3 w-fit">
+        <button onClick={() => setTab("rank")} className={seg(tab === "rank")}>
+          Rankings
+        </button>
+        <button onClick={() => setTab("moves")} className={seg(tab === "moves")}>
+          Risers &amp; Fallers
+        </button>
+      </div>
+      {tab === "moves" ? (
+        <Movers data={data} />
+      ) : (
     <div>
       <div className="flex flex-wrap gap-2 mb-2">
         <div className="flex border border-ice-line rounded-lg overflow-hidden">
@@ -185,6 +199,8 @@ export default function Rankings({ data }: { data: TierDirectory }) {
           Show more ({list.length - shown} left)
         </button>
       ) : null}
+    </div>
+      )}
     </div>
   );
 }
