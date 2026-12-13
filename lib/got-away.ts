@@ -5,6 +5,8 @@
 import { getPickupLog, type PickupLogEntry } from "./best-pickup";
 import { loadRosterMoves } from "./roster-moves";
 import { getStandings } from "./espn";
+import { getWeekCalendar } from "./week-calendar";
+import { LEAGUE_FIRST_NIGHT } from "./records-config";
 
 export interface GotAway {
   playerId: number;
@@ -35,7 +37,12 @@ export async function getGotAway(season: number): Promise<{ list: GotAway[]; dro
   const [log, moves, standings] = await Promise.all([getPickupLog(season), loadRosterMoves(season), getStandings()]);
   if (!log) return null;
   const nameOf = new Map(standings.teams.map((t) => [t.id, t.name]));
-  const drops = moves.filter((m) => m.move === "drop");
+  // Drops before the league's first scoring day are pre-season roster cleanup (last year's players released when the
+  // new season rolls over), not real drops, so they never count.
+  const cal = await getWeekCalendar(season).catch(() => null);
+  const first = LEAGUE_FIRST_NIGHT[season] || (cal?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(cal.startDate) ? cal.startDate : "");
+  const floor = first ? new Date(`${first}T00:00:00-04:00`).getTime() : 0;
+  const drops = moves.filter((m) => m.move === "drop" && m.movedAt >= floor);
   const out: Omit<GotAway, "rank">[] = [];
   for (const e of log as PickupLogEntry[]) {
     if (e.started === 0) continue;
