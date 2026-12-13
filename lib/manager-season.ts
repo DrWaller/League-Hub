@@ -40,16 +40,15 @@ const safe = async <T,>(p: Promise<T>): Promise<T | null> => p.catch((e) => (con
 
 export async function getManagerSeason(managerId: number, managerName: string, season: number): Promise<ManagerSeason | null> {
   const [seasons, standings, matchupsRes] = await Promise.all([getManagerSeasons(), getStandings(), getMatchups()]);
-  // This season's team slot, else whoever held the same slot most recently (same fallback the Records page uses).
-  const mine =
-    seasons.find((s) => s.season === season && s.managerId === managerId) ??
-    [...seasons].filter((s) => s.managerId === managerId && s.season < season).sort((a, b) => b.season - a.season)[0];
-  if (!mine) return null;
-  const teamId = mine.teamId;
-  const currentHolder = seasons.find((s) => s.season === season && s.teamId === teamId)?.managerId;
-  if (currentHolder != null && currentHolder !== managerId) return null; // the slot belongs to someone else now
-  const team = standings.teams.find((t) => t.id === teamId);
+  // Same mapping as the Records page: a team's manager is this season's entry for its ESPN slot, else whoever held
+  // that slot most recently (this season's manager rows may not be entered yet).
+  const holderOf = (teamId: number) =>
+    seasons.find((s) => s.season === season && s.teamId === teamId)?.managerId ??
+    seasons.filter((s) => s.season < season && s.teamId === teamId && s.managerId != null).sort((a, b) => b.season - a.season)[0]?.managerId ??
+    null;
+  const team = standings.teams.find((t) => holderOf(t.id) === managerId);
   if (!team) return null;
+  const teamId = team.id;
   const sorted = [...standings.teams].sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.pointsFor - a.pointsFor);
   const rank = sorted.findIndex((t) => t.id === teamId) + 1;
 
