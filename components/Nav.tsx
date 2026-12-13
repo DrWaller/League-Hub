@@ -36,6 +36,7 @@ const NAV: Entry[] = [
       { href: "/alt-universe", label: "Alternate Universe" },
       { href: "/record-watch", label: "Record Watch" },
       { href: "/got-away", label: "The One That Got Away" },
+      { href: "/playoff-odds", label: "Playoff Odds" },
     ],
   },
   { label: "Player Cards", href: "/players" },
