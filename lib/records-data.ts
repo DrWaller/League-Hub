@@ -7,6 +7,7 @@ import { getSeasonBundle } from "./season-data";
 import { getMatchups, getStandings } from "./espn";
 import { applyRules } from "./season-rules";
 import { buildRecords, RecSeason } from "./records";
+import { computeRecordWatch } from "./record-watch";
 
 // The season in progress, for the single-game lists only (highest scores, blowouts, ...): its finished
 // regular-season weeks count the moment ESPN marks them final. Null when ESPN isn't connected.
@@ -78,4 +79,11 @@ export async function loadRecords(currentSeason: number) {
     managers,
     managerCount: managers.length,
   };
+}
+
+// Record Watch: the season in progress against the books from before it. Null when no week has been played.
+export async function getRecordWatch(currentSeason: number) {
+  const { recSeasons, currentGames, managers } = await loadRecords(currentSeason);
+  if (!currentGames) return null;
+  return computeRecordWatch(managers, recSeasons, currentGames);
 }

@@ -34,6 +34,7 @@ const NAV: Entry[] = [
       { href: "/draft-assessment", label: "Draft Assessment" },
       { href: "/game-grid", label: "Game Grid" },
       { href: "/alt-universe", label: "Alternate Universe" },
+      { href: "/record-watch", label: "Record Watch" },
     ],
   },
   { label: "Player Cards", href: "/players" },
