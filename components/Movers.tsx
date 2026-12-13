@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import RankChip from "@/components/RankChip";
-import { TIER_STYLE } from "@/lib/tier-style";
+import { TIER_STYLE, type Tier } from "@/lib/tier-style";
+import { tierByCut, tierLevel, type Cut } from "@/lib/position-moves";
 import type { DirPlayer, TierDirectory } from "@/lib/team-makeup";
 
 const f2 = (n: number) => n.toFixed(2);
@@ -14,7 +15,10 @@ const DEPTHS = [30, 60, 0]; // only players who were within this rank at his pos
 // anywhere, and #2 to #1 counts less than #30 to #15), and any rank below CAP counts as CAP, so a climb from deep in the
 // pack to the middle of it is worth little while a climb from LW10 to LW1 is worth a lot.
 const CAP = 60;
-const impactOf = (last: number, now: number) => Math.log((Math.min(last, CAP) + 1) / (Math.min(now, CAP) + 1));
+// Rank alone misses the lines that matter (starter, rosterable), so every tier a player gains or loses adds or
+// subtracts TIER_W as well: Elite to Replacement costs 4 tiers, Depth to Bench costs 1.
+const TIER_W = 0.5;
+const impactOf = (last: number, now: number, tierMove: number) => Math.log((Math.min(last, CAP) + 1) / (Math.min(now, CAP) + 1)) + TIER_W * tierMove;
 
 // 1 + how many on the same list are strictly higher, so ties share a rank.
 function rankIn(sortedDesc: number[], v: number) {
@@ -27,7 +31,9 @@ interface Move {
   last: number;
   now: number;
   change: number; // positive = climbed the position ranks
-  impact: number; // positive = climbed, weighted toward the top of the position (see impactOf)
+  impact: number; // positive = climbed, weighted toward the top of the position and for tiers crossed (see impactOf)
+  lastTier: Tier;
+  nowTier: Tier;
   lastCount: number;
   nowCount: number;
 }
@@ -42,6 +48,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
 
   // Position rank on last season's average vs this season's average alone, among every skater at his exact position
   // (rostered and available). Goalies are left out: their per-start and per-team-game numbers can't be compared.
+  const cuts = data.tiers.cutoffs as unknown as Record<"F" | "D" | "G", Cut>;
   const moves = useMemo(() => {
     const skaters = data.players.filter((p) => !p.goalie);
     const lastBy = new Map<string, number[]>();
@@ -58,10 +65,12 @@ export default function Movers({ data }: { data: TierDirectory }) {
       const nowList = nowBy.get(p.pos)!;
       const last = rankIn(lastList, p.priorAvg);
       const now = rankIn(nowList, p.avg);
-      out.push({ p, last, now, change: last - now, impact: impactOf(last, now), lastCount: lastList.length, nowCount: nowList.length });
+      const lastTier = tierByCut(p.priorAvg, cuts[p.group]);
+      const nowTier = tierByCut(p.avg, cuts[p.group]);
+      out.push({ p, last, now, change: last - now, impact: impactOf(last, now, tierLevel(nowTier) - tierLevel(lastTier)), lastTier, nowTier, lastCount: lastList.length, nowCount: nowList.length });
     }
     return out;
-  }, [data.players]);
+  }, [data.players, cuts]);
 
   const list = useMemo(() => {
     const rows = moves.filter(
@@ -81,7 +90,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
   return (
     <div>
       <p className="text-xs text-muted mb-3 max-w-prose">
-        How each skater&apos;s rank at his exact position moved from last season&apos;s average to this season&apos;s average alone. <b>Impact</b> weighs the move by where it happens: LW10 to LW1 counts far more than 168th to 42nd, and ranks below {CAP}th all count as {CAP}th. <b>Spots</b> is the plain number of places moved. Players need a full last season (20+ games) and 10+ games this season. Goalies aren&apos;t included.
+        How each skater&apos;s rank at his exact position moved from last season&apos;s average to this season&apos;s average alone. <b>Impact</b> weighs the move by where it happens: LW10 to LW1 counts far more than 168th to 42nd, and ranks below {CAP}th all count as {CAP}th. It also counts the tiers crossed, so dropping from Elite to Replacement, or from a starter to a player nobody would roster, hits hard. <b>Spots</b> is the plain number of places moved. Players need a full last season (20+ games) and 10+ games this season. Goalies aren&apos;t included.
       </p>
       <div className="flex flex-wrap gap-2 mb-2">
         <div className="flex border border-ice-line rounded-lg overflow-hidden">
@@ -157,6 +166,17 @@ export default function Movers({ data }: { data: TierDirectory }) {
                   <RankChip rank={m.last} pos={p.pos} title={`Last season: ${m.last} of ${m.lastCount} ${p.pos}`} />
                   <span className="text-muted text-xs">→</span>
                   <RankChip rank={m.now} pos={p.pos} title={`This season: ${m.now} of ${m.nowCount} ${p.pos}`} />
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="text-[9px] uppercase tracking-wide text-muted">Tier</span>
+                  {([m.lastTier, m.nowTier] as Tier[]).map((tr, k) => (
+                    <span key={k} className="contents">
+                      {k ? <span className="text-muted text-xs">→</span> : null}
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-sm" style={{ background: TIER_STYLE[tr].bg, color: tr === "Superstar" ? "#FFFFFF" : TIER_STYLE[tr].fg }}>
+                        {tr}
+                      </span>
+                    </span>
+                  ))}
                 </div>
                 <div className="text-[11px] text-muted font-tabular mt-0.5">
                   {f2(p.priorAvg!)} last yr → {f2(p.avg!)} this season ({p.gp} gp) · <b className={m.impact >= 0 ? "text-green-700" : "text-center-red"}>impact {m.impact >= 0 ? "+" : "−"}{Math.abs(m.impact).toFixed(1)}</b>

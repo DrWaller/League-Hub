@@ -1,3 +1,4 @@
+import { TIERS, type Tier } from "@/lib/tier-style";
 import type { DirPlayer } from "@/lib/team-makeup";
 
 // Each skater's rank at his exact position on last season's average vs this season's average alone, among every
@@ -40,3 +41,10 @@ export function positionMoves(players: DirPlayer[]): Map<number, PosMove> {
   }
   return out;
 }
+
+// Tier for an average against the league cutoffs (same mapping as the Tier Lists page), and a 0-5 level for it
+// (Replacement 0, Bench 1, Depth 2, Core 3, Elite 4, Superstar 5).
+export type Cut = { franchise: number; superstar: number; elite: number; depth: number; bench?: number };
+export const tierByCut = (v: number, c: Cut): Tier =>
+  v >= c.franchise ? "Superstar" : v >= c.superstar ? "Elite" : v >= c.elite ? "Core" : v >= c.depth ? "Depth" : c.bench != null && v >= c.bench ? "Bench" : "Replacement";
+export const tierLevel = (t: Tier) => TIERS.length - 1 - TIERS.indexOf(t);
