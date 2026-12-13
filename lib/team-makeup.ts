@@ -24,6 +24,7 @@ const GROUP_OF: Record<number, Group> = { 1: "F", 2: "F", 3: "F", 4: "D", 5: "G"
 const K_SKATER = 15; // games of last season's average blended into the rating
 const K_GOALIE = 25; // goalie games are noisy, so last season counts for more
 const K_SHARE = 25; // team games of last season's start share blended into this season's
+const MIN_RANK_GP = 10; // games needed this season to be ranked on this season's average alone
 const SHARE_CAP = 0.82; // even a workhorse sits some back-to-backs
 
 // A goalie is rated on points per TEAM game: points per start (quality) x share of his team's starts (security).
@@ -54,6 +55,10 @@ export interface MakeupPlayer {
   tier: Tier | null;
   posRank: number | null; // 1 = best-rated player in the league at his exact position (C, LW, RW, D or G), owned or not
   posCount: number; // how many rated players share his position
+  seasonRank: number | null; // rank by this season's avg alone among skaters at his exact position (10+ gp), owned or not
+  seasonCount: number;
+  lastRank: number | null; // rank by last season's avg (20+ gp) among today's skaters at his exact position, owned or not
+  lastCount: number;
   l30: { gp: number; avg: number } | null;
   form: Tier | null; // tier of his last 30 days (needs a few games)
   trend: "up" | "down" | null; // form is a tier or more above / below his rating
@@ -195,6 +200,14 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
   const faRated: Record<Group, { id: number; name: string; est: number; tier: Tier; team: string }[]> = { F: [], D: [], G: [] };
   // Every rated player's rating by exact position, rostered and free agents together, for the position rank.
   const ratingsByPos = new Map<string, number[]>();
+  // This season's average alone (10+ gp) and last season's average (20+ gp), by exact position, for the other two ranks.
+  const seasonByPos = new Map<string, number[]>();
+  const lastByPos = new Map<string, number[]>();
+  const push = (m: Map<string, number[]>, pos: string, v: number) => m.set(pos, [...(m.get(pos) ?? []), r2(v)]);
+  const addSkaterAvgs = (pos: string, gp: number, avg: number | null, priorAvg: number | null) => {
+    if (avg !== null && gp >= MIN_RANK_GP) push(seasonByPos, pos, avg);
+    if (priorAvg !== null) push(lastByPos, pos, priorAvg);
+  };
   const addRating = (pos: string, est: number | null) => {
     if (est === null || !Number.isFinite(est)) return;
     const list = ratingsByPos.get(pos) ?? [];
@@ -221,6 +234,8 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
       const tier = est === null ? null : tierOf(est, tiers.cutoffs[g]);
       if (est !== null && tier) faRated[g].push({ id: p.id, name: p.name, est: r2(est), tier, team: p.team });
       addRating(p.position, est);
+      const fpr = prior.get(p.id);
+      addSkaterAvgs(p.position, s?.gp ?? 0, s && s.gp > 0 ? s.avg : null, fpr && fpr.gp >= 20 ? fpr.avg : null);
     }
     for (const g of ["F", "D", "G"] as Group[]) faRated[g].sort((a, b) => b.est - a.est);
   }
@@ -313,6 +328,10 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
         tier,
         posRank: null,
         posCount: 0,
+        seasonRank: null,
+        seasonCount: 0,
+        lastRank: null,
+        lastCount: 0,
         l30: l30 ? { gp: l30.gp, avg: r2(l30.avg) } : null,
         form,
         trend,
@@ -323,6 +342,7 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
       });
     }
     for (const p of players) addRating(p.pos, p.est);
+    for (const p of players) if (p.group !== "G") addSkaterAvgs(p.pos, p.gp, p.avg, p.priorAvg);
     players.sort((a, b) => (a.group === b.group ? (b.est ?? -1) - (a.est ?? -1) : ["F", "D", "G"].indexOf(a.group) - ["F", "D", "G"].indexOf(b.group)));
     const counts: Record<Tier, number> = { Superstar: 0, Elite: 0, Core: 0, Depth: 0, Bench: 0, Replacement: 0 };
     for (const p of players) if (p.slot !== "IR" && p.tier) counts[p.tier]++;
@@ -334,6 +354,17 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
       if (!all || p.est === null) continue;
       p.posCount = all.length;
       p.posRank = 1 + all.filter((x) => x > p.est!).length;
+      if (p.group === "G") continue;
+      const ss = seasonByPos.get(p.pos);
+      if (ss && p.avg !== null && p.gp >= MIN_RANK_GP) {
+        p.seasonCount = ss.length;
+        p.seasonRank = 1 + ss.filter((x) => x > p.avg!).length;
+      }
+      const ls = lastByPos.get(p.pos);
+      if (ls && p.priorAvg !== null) {
+        p.lastCount = ls.length;
+        p.lastRank = 1 + ls.filter((x) => x > p.priorAvg!).length;
+      }
     }
   }
   await rateTeams(teams, tiers, season);

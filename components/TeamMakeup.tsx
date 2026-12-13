@@ -68,6 +68,14 @@ function Badge({ tier, small }: { tier: Tier | null; small?: boolean }) {
   );
 }
 
+function RankChip({ rank, pos, title }: { rank: number; pos: string; title: string }) {
+  return (
+    <span title={title} className={`ml-1 px-1 py-px rounded-sm ${rank <= 10 ? "bg-gold/25 text-rink font-semibold" : "bg-ice-panel text-muted"}`}>
+      {pos} #{rank}
+    </span>
+  );
+}
+
 function Row({ p }: { p: MakeupPlayer }) {
   const accent = p.tier ? TIER_STYLE[p.tier].bg : "#CBD6E2";
   return (
@@ -116,8 +124,14 @@ function Row({ p }: { p: MakeupPlayer }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-tabular text-muted">
           <span>
             Season {p.avg === null ? "–" : f2(p.avg)} ({p.gp} gp)
+            {p.seasonRank !== null ? <RankChip rank={p.seasonRank} pos={p.pos} title={`Ranked ${p.seasonRank} of ${p.seasonCount} ${p.pos} on this season's average alone (10+ games), rostered and available`} /> : null}
           </span>
-          {p.priorAvg !== null ? <span>Last yr {f2(p.priorAvg)}</span> : null}
+          {p.priorAvg !== null ? (
+            <span>
+              Last yr {f2(p.priorAvg)}
+              {p.lastRank !== null ? <RankChip rank={p.lastRank} pos={p.pos} title={`Ranked ${p.lastRank} of ${p.lastCount} ${p.pos} on last season's average (20+ games), among today's rostered and available players`} /> : null}
+            </span>
+          ) : null}
           <span className={`inline-flex items-center gap-1 ${p.goalie ? "hidden" : ""}`}>
             L30 {p.l30 ? `${f2(p.l30.avg)} (${p.l30.gp} gp)` : "–"}
             {p.form ? <Badge tier={p.form} small /> : null}
@@ -327,7 +341,7 @@ export default function TeamMakeup({ data, selected, logos }: { data: Data; sele
             );
           })}
           <p className="text-xs text-muted max-w-prose">
-            The position badge (e.g. D #1) ranks him by rating against every player at his position in the league, owned or available; gold means top 10.
+            The position badge by his team (e.g. D #1) ranks his rating (this season blended with last) against every player at his position in the league, owned or available; gold means top 10. The small ranks beside Season and Last yr rank that average alone: Season needs 10+ games, Last yr 20+ (skaters only).
             Skater rating = his average this season pulled toward last season&apos;s, so a few games don&apos;t swing it. L30 shows his last 30 days against the same cutoffs; an arrow means his form is a
             tier or more away from his rating. Build around is Core and above, Keep is Depth or Bench, and Drop candidate is Replacement with no recent surge. Watch means the rating and the recent form disagree.
             &quot;Available&quot; names the best free agent at his position who rates above him. Goalies are rated on points per team game: points per start (quality) times his share of his team&apos;s starts (security), so a goalie who starts more climbs; the projection is his points so far plus his team&apos;s real games left in the fantasy regular season at that rate, with his start share pulled toward last season&apos;s and capped. A hurt goalie keeps his season share so his tier holds.
