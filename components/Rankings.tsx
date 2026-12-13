@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { TIERS, TIER_STYLE, type Tier } from "@/lib/tier-style";
 import RankChip from "@/components/RankChip";
 import Movers from "@/components/Movers";
+import { positionMoves } from "@/lib/position-moves";
 import type { DirPlayer, TierDirectory } from "@/lib/team-makeup";
 
 const f2 = (n: number) => n.toFixed(2);
@@ -70,6 +71,8 @@ export default function Rankings({ data }: { data: TierDirectory }) {
     for (const r of rows) byPos.set(r.p.pos, [...(byPos.get(r.p.pos) ?? []), r.v]);
     return rows.map((r) => ({ ...r, ovr: rankIn(all, r.v), posRank: rankIn(byPos.get(r.p.pos)!, r.v) }));
   }, [data.players, view, cuts]);
+
+  const moves = useMemo(() => positionMoves(data.players), [data.players]);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -159,6 +162,7 @@ export default function Rankings({ data }: { data: TierDirectory }) {
           const p = r.p;
           const st = r.t ? TIER_STYLE[r.t] : null;
           const g = p.goalie;
+          const mv = moves.get(p.id);
           return (
             <div key={p.id} className={`flex items-center gap-2 px-2.5 py-2 ${i ? "border-t border-ice-line" : ""}`} style={{ borderLeft: `4px solid ${st ? st.bg : "#CBD6E2"}` }}>
               <div className="w-8 shrink-0 text-center">
@@ -181,6 +185,20 @@ export default function Rankings({ data }: { data: TierDirectory }) {
                   {!g ? ` · ${p.l30 ? f2(p.l30.avg) : "–"} L30` : ""}
                   {!g && p.priorAvg !== null ? ` · ${f2(p.priorAvg)} last yr` : ""}
                 </div>
+                {mv ? (
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="text-[9px] uppercase tracking-wide text-muted">Pos rank</span>
+                    {mv.last !== null ? <RankChip rank={mv.last} pos={p.pos} title={`Last season: ${mv.last} of ${mv.lastCount} ${p.pos}`} /> : <span className="text-[10px] text-muted">no full last yr</span>}
+                    <span className="text-muted text-xs">→</span>
+                    {mv.now !== null ? <RankChip rank={mv.now} pos={p.pos} title={`This season: ${mv.now} of ${mv.nowCount} ${p.pos}`} /> : <span className="text-[10px] text-muted">&lt;10 gp</span>}
+                    {mv.last !== null && mv.now !== null && mv.last !== mv.now ? (
+                      <span className={`text-xs font-bold font-tabular ${mv.last > mv.now ? "text-green-700" : "text-center-red"}`}>
+                        {mv.last > mv.now ? "▲" : "▼"}
+                        {Math.abs(mv.last - mv.now)}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
               <div className="shrink-0 w-[74px] text-center">
                 <div className="text-base font-bold font-tabular rounded-md py-0.5" style={st ? { background: st.bg, color: r.t === "Superstar" ? "#FFFFFF" : st.fg } : undefined}>
