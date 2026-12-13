@@ -9,7 +9,12 @@ const f2 = (n: number) => n.toFixed(2);
 const PAGE = 40;
 const MIN_SEASON_GP = 10; // same minimum as the Team Makeup season rank (last season's average already needs 20+ gp)
 const POSITIONS = ["ALL", "C", "LW", "RW", "D"];
-const DEPTHS = [30, 60, 100, 0]; // only players who were within this rank at his position in either season (0 = everyone)
+const DEPTHS = [30, 60, 0]; // only players who were within this rank at his position in either season (0 = everyone)
+// Impact weighs a move by where it happens. Ranks are compared on a log scale (halving your rank counts the same
+// anywhere, and #2 to #1 counts less than #30 to #15), and any rank below CAP counts as CAP, so a climb from deep in the
+// pack to the middle of it is worth little while a climb from LW10 to LW1 is worth a lot.
+const CAP = 60;
+const impactOf = (last: number, now: number) => Math.log((Math.min(last, CAP) + 1) / (Math.min(now, CAP) + 1));
 
 // 1 + how many on the same list are strictly higher, so ties share a rank.
 function rankIn(sortedDesc: number[], v: number) {
@@ -22,6 +27,7 @@ interface Move {
   last: number;
   now: number;
   change: number; // positive = climbed the position ranks
+  impact: number; // positive = climbed, weighted toward the top of the position (see impactOf)
   lastCount: number;
   nowCount: number;
 }
@@ -31,6 +37,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
   const [pos, setPos] = useState("ALL");
   const [avail, setAvail] = useState<"all" | "rostered" | "available">("all");
   const [depth, setDepth] = useState(60);
+  const [sort, setSort] = useState<"impact" | "spots">("impact");
   const [shown, setShown] = useState(PAGE);
 
   // Position rank on last season's average vs this season's average alone, among every skater at his exact position
@@ -51,7 +58,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
       const nowList = nowBy.get(p.pos)!;
       const last = rankIn(lastList, p.priorAvg);
       const now = rankIn(nowList, p.avg);
-      out.push({ p, last, now, change: last - now, lastCount: lastList.length, nowCount: nowList.length });
+      out.push({ p, last, now, change: last - now, impact: impactOf(last, now), lastCount: lastList.length, nowCount: nowList.length });
     }
     return out;
   }, [data.players]);
@@ -62,10 +69,11 @@ export default function Movers({ data }: { data: TierDirectory }) {
         (pos === "ALL" || m.p.pos === pos) &&
         (avail === "all" || (avail === "rostered" ? m.p.owner !== null : m.p.owner === null)) &&
         (depth === 0 || Math.min(m.last, m.now) <= depth) &&
-        (dir === "up" ? m.change > 0 : m.change < 0),
+        (sort === "impact" ? (dir === "up" ? m.impact > 0 : m.impact < 0) : dir === "up" ? m.change > 0 : m.change < 0),
     );
-    return rows.sort((a, b) => (dir === "up" ? b.change - a.change : a.change - b.change) || a.now - b.now);
-  }, [moves, pos, avail, depth, dir]);
+    const key = (m: Move) => (sort === "impact" ? m.impact : m.change);
+    return rows.sort((a, b) => (dir === "up" ? key(b) - key(a) : key(a) - key(b)) || a.now - b.now);
+  }, [moves, pos, avail, depth, dir, sort]);
 
   const seg = (on: boolean) => `px-3 py-1.5 text-sm border-r border-ice-line last:border-r-0 ${on ? "bg-rink text-ice" : "bg-white hover:bg-ice-panel"}`;
   const reset = () => setShown(PAGE);
@@ -73,7 +81,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
   return (
     <div>
       <p className="text-xs text-muted mb-3 max-w-prose">
-        How far each skater&apos;s rank at his exact position moved from last season&apos;s average to this season&apos;s average alone. Players need a full last season (20+ games) and 10+ games this season. Goalies aren&apos;t included.
+        How each skater&apos;s rank at his exact position moved from last season&apos;s average to this season&apos;s average alone. <b>Impact</b> weighs the move by where it happens: LW10 to LW1 counts far more than 168th to 42nd, and ranks below {CAP}th all count as {CAP}th. <b>Spots</b> is the plain number of places moved. Players need a full last season (20+ games) and 10+ games this season. Goalies aren&apos;t included.
       </p>
       <div className="flex flex-wrap gap-2 mb-2">
         <div className="flex border border-ice-line rounded-lg overflow-hidden">
@@ -82,6 +90,14 @@ export default function Movers({ data }: { data: TierDirectory }) {
           </button>
           <button onClick={() => { setDir("down"); reset(); }} className={seg(dir === "down")}>
             ▼ Fallers
+          </button>
+        </div>
+        <div className="flex border border-ice-line rounded-lg overflow-hidden">
+          <button onClick={() => { setSort("impact"); reset(); }} className={seg(sort === "impact")}>
+            By impact
+          </button>
+          <button onClick={() => { setSort("spots"); reset(); }} className={seg(sort === "spots")}>
+            By spots
           </button>
         </div>
         <div className="flex border border-ice-line rounded-lg overflow-hidden">
@@ -143,7 +159,7 @@ export default function Movers({ data }: { data: TierDirectory }) {
                   <RankChip rank={m.now} pos={p.pos} title={`This season: ${m.now} of ${m.nowCount} ${p.pos}`} />
                 </div>
                 <div className="text-[11px] text-muted font-tabular mt-0.5">
-                  {f2(p.priorAvg!)} last yr → {f2(p.avg!)} this season ({p.gp} gp)
+                  {f2(p.priorAvg!)} last yr → {f2(p.avg!)} this season ({p.gp} gp) · <b className={m.impact >= 0 ? "text-green-700" : "text-center-red"}>impact {m.impact >= 0 ? "+" : "−"}{Math.abs(m.impact).toFixed(1)}</b>
                 </div>
               </div>
               <div className="shrink-0 w-[74px] text-center">
