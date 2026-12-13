@@ -76,6 +76,7 @@ export async function getMatchmaker(): Promise<Matchmaker | null> {
       const found: TradeIdea[] = [];
       for (const x of A.players.filter(eligible)) {
         for (const y of B.players.filter(eligible)) {
+          if (mv(x) < -0.05 || mv(y) < -0.05) continue; // both players should be starter-level
           if (x.group === y.group && x.pos === y.pos && Math.abs(mv(x) - mv(y)) < 0.02) continue; // pointless like-for-like
           const gap = Math.abs(mv(x) - mv(y));
           if (gap > Math.max(0.3, 0.2 * Math.max(Math.abs(mv(x)), Math.abs(mv(y))))) continue; // not close to fair

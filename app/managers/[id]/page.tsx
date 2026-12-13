@@ -20,6 +20,8 @@ import { buildPlayoffReport, type PlayoffReport } from "@/lib/manager-playoffs";
 import { loadFranchisePlayers, loadAllTimeTeam, type FranchiseEntry, type AllTimeSpot } from "@/lib/franchise-player";
 import AllTimeTeamView from "@/components/AllTimeTeamView";
 import ManagerTabs from "@/components/ManagerTabs";
+import ManagerThisSeason from "@/components/ManagerThisSeason";
+import { getManagerSeason, type ManagerSeason } from "@/lib/manager-season";
 import StyleTagsView from "@/components/StyleTagsView";
 import { buildStyleTags, type StyleTag } from "@/lib/manager-style";
 import ErasView from "@/components/ErasView";
@@ -99,6 +101,12 @@ export default async function ManagerProfilePage({ params }: { params: { id: str
   } catch (e) {
     console.error("owned players failed", e);
   }
+  let thisSeason: ManagerSeason | null = null;
+  try {
+    thisSeason = await getManagerSeason(managerId, manager.name, seasonNow);
+  } catch (e) {
+    console.error("manager this season failed", e);
+  }
   const logos = await getTeamLogos().catch(() => ({} as Record<number, string>));
   const latest = seasons[0]; // newest first
   const c = history?.career ?? null;
@@ -143,6 +151,7 @@ export default async function ManagerProfilePage({ params }: { params: { id: str
 
       <ManagerTabs
         tabs={[
+          { id: "now", label: "This season", content: thisSeason ? <ManagerThisSeason d={thisSeason} /> : null },
           { id: "career", label: "Career", content: history ? <ManagerHistoryView h={history} /> : null },
           { id: "playoffs", label: "Playoffs", content: playoffs ? <PlayoffsView r={playoffs} /> : null },
           { id: "rivalries", label: "Rivalries", content: history ? <RivalriesView h={history} activeIds={activeIds} /> : null },
