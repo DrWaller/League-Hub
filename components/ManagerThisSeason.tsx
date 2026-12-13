@@ -80,7 +80,7 @@ export default function ManagerThisSeason({ d }: { d: ManagerSeason }) {
                 <span className="truncate">
                   <span className="text-green-700 font-bold">Found</span> {g.name} <span className="text-xs text-muted">dropped by {g.dropper}, added {day(g.pickedAt)}</span>
                 </span>
-                <span className="font-tabular shrink-0">{g.points.toFixed(1)} pts</span>
+                <span className="font-tabular shrink-0">+{g.edge.toFixed(1)}</span>
               </div>
             ))}
             {d.droppedAway.map((g) => (
@@ -88,7 +88,7 @@ export default function ManagerThisSeason({ d }: { d: ManagerSeason }) {
                 <span className="truncate">
                   <span className="text-center-red font-bold">Got away</span> {g.name} <span className="text-xs text-muted">now with {g.picker}</span>
                 </span>
-                <span className="font-tabular shrink-0">{g.points.toFixed(1)} pts</span>
+                <span className="font-tabular shrink-0">+{g.edge.toFixed(1)}</span>
               </div>
             ))}
           </div>

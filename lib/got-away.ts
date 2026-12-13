@@ -5,6 +5,7 @@
 import { getPickupLog, type PickupLogEntry } from "./best-pickup";
 import { loadRosterMoves } from "./roster-moves";
 import { getStandings } from "./espn";
+import { getLeagueTiers } from "./league-tiers";
 import { getWeekCalendar } from "./week-calendar";
 import { LEAGUE_FIRST_NIGHT } from "./records-config";
 
@@ -23,6 +24,8 @@ export interface GotAway {
   points: number; // while started by the new team
   avg: number;
   vor: number;
+  line: number; // the league starter line (points per game) for his position group
+  edge: number; // points above a starter: games started x (his average - the line). The ranking number
   rank: number;
 }
 
@@ -34,7 +37,7 @@ export interface DropperRow {
 }
 
 export async function getGotAway(season: number): Promise<{ list: GotAway[]; droppers: DropperRow[] } | null> {
-  const [log, moves, standings] = await Promise.all([getPickupLog(season), loadRosterMoves(season), getStandings()]);
+  const [log, moves, standings, tiers] = await Promise.all([getPickupLog(season), loadRosterMoves(season), getStandings(), getLeagueTiers().catch(() => null)]);
   if (!log) return null;
   const nameOf = new Map(standings.teams.map((t) => [t.id, t.name]));
   // Drops before the league's first scoring day are pre-season roster cleanup (last year's players released when the
@@ -49,6 +52,11 @@ export async function getGotAway(season: number): Promise<{ list: GotAway[]; dro
     // The latest drop of him by a different team before this team added him.
     const d = drops.filter((x) => x.playerId === e.playerId && x.teamId !== e.teamId && x.movedAt <= e.addedAt + 60_000).sort((a, b) => b.movedAt - a.movedAt)[0];
     if (!d) continue;
+    const group = e.position === "G" ? "G" : e.position === "D" ? "D" : "F";
+    const line = tiers?.cutoffs[group]?.depth ?? 0;
+    const edge = e.started * (e.avg - line);
+    // Production below the starter line is no loss to the team that dropped him.
+    if (tiers && edge <= 0) continue;
     out.push({
       playerId: e.playerId,
       name: e.name,
@@ -64,15 +72,17 @@ export async function getGotAway(season: number): Promise<{ list: GotAway[]; dro
       points: e.pointsCounted,
       avg: e.avg,
       vor: e.vor,
+      line,
+      edge,
     });
   }
-  out.sort((a, b) => b.points - a.points);
+  out.sort((a, b) => b.edge - a.edge);
   const list = out.map((x, i) => ({ ...x, rank: i + 1 }));
   const by = new Map<number, DropperRow>();
   for (const g of list) {
     const r = by.get(g.dropperId) ?? { teamId: g.dropperId, team: g.dropper, count: 0, points: 0 };
     r.count++;
-    r.points += g.points;
+    r.points += g.edge;
     by.set(g.dropperId, r);
   }
   return { list, droppers: [...by.values()].sort((a, b) => b.points - a.points) };

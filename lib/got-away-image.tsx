@@ -25,7 +25,7 @@ export async function renderGotAway(opts: { rows: GotAway[]; footer?: string; he
     body: ({ display }) => (
       <div style={{ display: "flex", flexDirection: "column", gap }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: explainerH, padding: "0 28px", borderRadius: 14, background: OG.rinkDeep, color: "#FFFFFF", fontSize: 24, textAlign: "center", lineHeight: 1.25 }}>
-          Each player was dropped, then picked up by a different team. The big number is the fantasy points he has scored since, in games his new team started him.
+          Each player was dropped, then picked up by a different team. The big number is how many points he has scored above a typical starter at his position, in games his new team started him.
         </div>
         {rows.map((g, i) => (
           <div key={g.playerId} style={{ display: "flex", alignItems: "center", gap: 14, height: rowH, background: "#FFFFFF", border: i === 0 ? `3px solid ${OG.gold}` : "3px solid #D5DEE8", borderRadius: 18, padding: "0 20px 0 14px" }}>
@@ -50,9 +50,9 @@ export async function renderGotAway(opts: { rows: GotAway[]; footer?: string; he
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0, gap: 2 }}>
-              <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 58, lineHeight: 1, color: GREEN }}>{g.points.toFixed(1)}</div>
-              <div style={{ display: "flex", fontFamily: display, fontWeight: 600, fontSize: 17, letterSpacing: 2, color: OG.muted }}>POINTS SINCE</div>
-              <div style={{ display: "flex", fontSize: 19, color: OG.muted }}>{`${g.started} games · ${g.avg.toFixed(1)}/gm`}</div>
+              <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 58, lineHeight: 1, color: GREEN }}>{`+${g.edge.toFixed(1)}`}</div>
+              <div style={{ display: "flex", fontFamily: display, fontWeight: 600, fontSize: 17, letterSpacing: 2, color: OG.muted }}>ABOVE STARTER</div>
+              <div style={{ display: "flex", fontSize: 19, color: OG.muted }}>{`${g.started} games · ${g.avg.toFixed(1)}/gm vs ${g.line.toFixed(1)}`}</div>
             </div>
           </div>
         ))}
