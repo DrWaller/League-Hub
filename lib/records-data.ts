@@ -72,6 +72,9 @@ export async function loadRecords(currentSeason: number) {
   return {
     records: buildRecords(managers, recSeasons, currentGames ? [currentGames] : []),
     recSeasons,
+    // Finished seasons plus the one in progress (flagged), for the manager pages and cards: it counts in every total
+    // but never as a finish. The Records book itself stays on finished seasons.
+    recSeasonsLive: currentGames ? [...recSeasons, { ...currentGames, inProgress: true }] : recSeasons,
     // The season in progress; counts toward the single-game lists only.
     currentGames,
     seasonsUsed: recSeasons.map((s) => s.season).sort((a, b) => a - b),

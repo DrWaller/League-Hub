@@ -74,6 +74,7 @@ export function buildManagerHistory(managerId: number, managers: RecManager[], s
   const career = rec.careers.find((c) => c.managerId === managerId) ?? null;
   const mySeasons = rec.seasonRows.filter((r) => r.managerId === managerId).sort((a, b) => a.season - b.season);
 
+  const done = mySeasons.filter((s) => !s.inProgress); // finishes only count once a season is over
   const games: HistGame[] = [];
   const ordered = [...seasons].sort((a, b) => a.season - b.season);
   for (const s of ordered) {
@@ -193,8 +194,8 @@ export function buildManagerHistory(managerId: number, managers: RecManager[], s
     currentStreak,
     avgScore: games.length ? games.reduce((n, g) => n + g.score, 0) / games.length : 0,
     vs,
-    bestSeason: mySeasons.length ? [...mySeasons].sort((a, b) => b.winPct - a.winPct || b.pointsFor - a.pointsFor)[0] : null,
-    worstSeason: mySeasons.length ? [...mySeasons].sort((a, b) => a.winPct - b.winPct || a.pointsFor - b.pointsFor)[0] : null,
-    playoffless: mySeasons.filter((s) => s.rank > s.teamCount / 2).length,
+    bestSeason: done.length ? [...done].sort((a, b) => b.winPct - a.winPct || b.pointsFor - a.pointsFor)[0] : null,
+    worstSeason: done.length ? [...done].sort((a, b) => a.winPct - b.winPct || a.pointsFor - b.pointsFor)[0] : null,
+    playoffless: done.filter((s) => s.rank > s.teamCount / 2).length,
   };
 }

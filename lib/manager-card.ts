@@ -47,9 +47,9 @@ export async function loadManagerCard(managerId: number): Promise<ManagerCardDat
   const [managers, mySeasons, rec, everySeason] = await Promise.all([getManagers(), getManagerSeasons(managerId), loadRecords(meta.season), getManagerSeasons()]);
   const manager = managers.find((m) => m.id === managerId);
   if (!manager) return null;
-  const h = buildManagerHistory(managerId, rec.managers, rec.recSeasons);
+  const h = buildManagerHistory(managerId, rec.managers, rec.recSeasonsLive);
   const c = h.career;
-  const all = buildRecords(rec.managers, rec.recSeasons).careers;
+  const all = buildRecords(rec.managers, rec.recSeasonsLive).careers;
 
   const perGame = (x: { pointsFor: number; wins: number; losses: number; ties: number }) => {
     const g = x.wins + x.losses + x.ties;
@@ -70,12 +70,13 @@ export async function loadManagerCard(managerId: number): Promise<ManagerCardDat
   const tags: string[] = [];
   if (c && c.titles >= 2) tags.push("Dynasty");
   else if (c && c.titles === 1) tags.push("Champion");
-  const seasonsPlayed = h.seasons.length;
-  const topHalf = h.seasons.filter((s) => s.rank <= s.teamCount / 2).length;
+  const finished = h.seasons.filter((s) => !s.inProgress);
+  const seasonsPlayed = finished.length;
+  const topHalf = finished.filter((s) => s.rank <= s.teamCount / 2).length;
   if (seasonsPlayed >= 3 && topHalf / seasonsPlayed >= 0.75) tags.push("Contender");
   if (seasonsPlayed >= 3) {
-    const mean = h.seasons.reduce((n, s) => n + s.winPct, 0) / seasonsPlayed;
-    const sd = Math.sqrt(h.seasons.reduce((n, s) => n + (s.winPct - mean) ** 2, 0) / seasonsPlayed);
+    const mean = finished.reduce((n, s) => n + s.winPct, 0) / seasonsPlayed;
+    const sd = Math.sqrt(finished.reduce((n, s) => n + (s.winPct - mean) ** 2, 0) / seasonsPlayed);
     if (sd >= 0.17) tags.push("Boom or bust");
   }
   if (scoreRank <= 2 && all.length >= 4) tags.push("Points machine");
@@ -84,29 +85,30 @@ export async function loadManagerCard(managerId: number): Promise<ManagerCardDat
   if (!tags.length) tags.push(seasonsPlayed >= 3 ? "Steady" : "Rookie");
 
   const latest = [...mySeasons].sort((a, b) => b.season - a.season)[0];
+  const liveTeam = rec.currentGames?.teams.find((t) => t.managerId === managerId) ?? null;
   const [logos, colors, franchiseList] = await Promise.all([loadLogoData(), getTeamBannerColors(), loadFranchisePlayers(managerId, 1).catch(() => [])]);
   const star = franchiseList[0];
-  const teamId = latest?.teamId;
+  const teamId = liveTeam?.id ?? latest?.teamId;
   const col = teamId != null ? colors[teamId] : undefined;
-  const look = teamLookOverride(manager.name, latest?.teamName ?? null);
+  const look = teamLookOverride(manager.name, liveTeam?.name ?? latest?.teamName ?? null);
 
   return {
     name: manager.name,
-    team: latest?.teamName ?? null,
+    team: liveTeam?.name ?? latest?.teamName ?? null,
     logo: teamId != null ? logos[teamId] : undefined,
     primary: look?.primary ?? col?.primary,
     trim: col?.trim,
     accent: look?.accent,
     firstSeason: mySeasons.length ? Math.min(...mySeasons.map((s) => s.season)) : null,
-    lastSeason: latest?.season ?? null,
+    lastSeason: liveTeam ? meta.season : latest?.season ?? null,
     seasons: c?.seasons ?? 0,
     wins: c?.wins ?? 0,
     losses: c?.losses ?? 0,
     ties: c?.ties ?? 0,
     winPct: c?.winPct ?? 0,
     titles: c?.titles ?? 0,
-    avgFinish: h.seasons.length ? h.seasons.reduce((n, x) => n + x.rank, 0) / h.seasons.length : null,
-    bestFinish: h.seasons.length ? Math.min(...h.seasons.map((x) => x.rank)) : null,
+    avgFinish: finished.length ? finished.reduce((n, x) => n + x.rank, 0) / finished.length : null,
+    bestFinish: finished.length ? Math.min(...finished.map((x) => x.rank)) : null,
     firstPlace: c?.firstPlace ?? 0,
     avgScore: h.avgScore,
     scoreRank,

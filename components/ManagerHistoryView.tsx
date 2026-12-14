@@ -134,7 +134,7 @@ export default function ManagerHistoryView({ h }: { h: ManagerHistory }) {
                 </div>
                 <p className="mt-1 text-xs font-tabular">{rec(s.wins, s.losses, s.ties)}</p>
                 <p className="font-display text-base leading-tight">{s.season}</p>
-                <p className="text-xs text-muted">{ord(s.rank)} of {s.teamCount}</p>
+                <p className="text-xs text-muted">{ord(s.rank)} of {s.teamCount}{s.inProgress ? " so far" : ""}</p>
               </li>
             ))}
           </ol>

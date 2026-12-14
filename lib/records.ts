@@ -20,6 +20,7 @@ export interface RecSeason {
   matchups: Matchup[];
   champion: string | null;
   runnerUp: string | null;
+  inProgress?: boolean; // the season being played: counts toward records and totals, but not finishes (rank, first place, titles)
 }
 export interface RecManager {
   id: number;
@@ -56,6 +57,7 @@ export interface SeasonRow {
   teamCount: number;
   champion: boolean;
   runnerUp: boolean;
+  inProgress?: boolean;
 }
 
 export interface GameRecord {
@@ -261,7 +263,7 @@ export function buildRecords(managers: RecManager[], seasons: RecSeason[], gameO
       c.ties += r.t;
       c.pointsFor += r.pf;
       c.pointsAgainst += r.pa;
-      if (rankOf.get(r.id) === 1) c.firstPlace++;
+      if (rankOf.get(r.id) === 1 && !s.inProgress) c.firstPlace++;
       seasonRows.push({
         managerId: team.managerId,
         managerName: c.name,
@@ -277,6 +279,7 @@ export function buildRecords(managers: RecManager[], seasons: RecSeason[], gameO
         teamCount: ranked.length,
         champion: champTeam?.id === r.id,
         runnerUp: runnerTeam?.id === r.id,
+        inProgress: s.inProgress || undefined,
       });
     }
     if (champTeam?.managerId) career(champTeam.managerId).titles++;

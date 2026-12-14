@@ -83,10 +83,10 @@ export interface DraftTendencies {
 export interface Pick { season: number; overall: number; round: number | null; name: string; position: string; nhl: string | null; keeper: boolean; teamId: number | null; teamName: string }
 
 // Every pick this manager made (or kept) in the saved drafts before the current season, from the best source for each season.
-export async function collectManagerPicks(managerId: number, currentSeason: number): Promise<{ mine: Pick[]; seasonsSeen: Set<number> }> {
+export async function collectManagerPicks(managerId: number, currentSeason: number, includeCurrent = false): Promise<{ mine: Pick[]; seasonsSeen: Set<number> }> {
   await ensureDraftSchema();
   const [rows, managers, assignments] = await Promise.all([
-    sql`SELECT season, source, overall_pick, round, team_id, team_name, manager, player_name, position, pro_team_id, nhl_team, is_keeper FROM draft_picks WHERE season < ${currentSeason} ORDER BY season, overall_pick;`,
+    sql`SELECT season, source, overall_pick, round, team_id, team_name, manager, player_name, position, pro_team_id, nhl_team, is_keeper FROM draft_picks WHERE season < ${includeCurrent ? currentSeason + 1 : currentSeason} ORDER BY season, overall_pick;`,
     getManagers(),
     getManagerSeasons(),
   ]);
@@ -137,7 +137,7 @@ export async function collectManagerPicks(managerId: number, currentSeason: numb
 }
 
 export async function loadDraftTendencies(managerId: number, currentSeason: number): Promise<DraftTendencies | null> {
-  const { mine, seasonsSeen } = await collectManagerPicks(managerId, currentSeason);
+  const { mine, seasonsSeen } = await collectManagerPicks(managerId, currentSeason, true);
   if (mine.length === 0) return null;
 
   const real = mine.filter((p) => !p.keeper && !/^playerId \d+$/.test(p.name));

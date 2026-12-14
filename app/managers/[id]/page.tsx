@@ -63,11 +63,11 @@ export default async function ManagerProfilePage({ params }: { params: { id: str
     const meta = await getLeagueMeta();
     seasonNow = meta.season;
     const r = await loadRecords(meta.season);
-    history = buildManagerHistory(managerId, r.managers, r.recSeasons);
+    history = buildManagerHistory(managerId, r.managers, r.recSeasonsLive);
     activeIds = activeManagerIds(allSeasons, meta.season, r.recSeasons);
-    luck = buildManagerLuck(managerId, r.managers, r.recSeasons);
+    luck = buildManagerLuck(managerId, r.managers, r.recSeasonsLive);
     playoffs = buildPlayoffReport(managerId, r.managers, r.recSeasons);
-    styleTags = buildStyleTags(managerId, r.managers, r.recSeasons, playoffs);
+    styleTags = buildStyleTags(managerId, r.managers, r.recSeasonsLive, playoffs);
   } catch (e) {
     console.error("manager history failed", e);
   }
@@ -109,15 +109,8 @@ export default async function ManagerProfilePage({ params }: { params: { id: str
   }
   const logos = await getTeamLogos().catch(() => ({} as Record<number, string>));
   const latest = seasons[0]; // newest first
-  // Header numbers include the season in progress, so they move every week: team name and logo from the live
-  // standings, and this season's record added to the career record.
   const c = history?.career ?? null;
   const ts = thisSeason?.team ?? null;
-  const live = ts ? { w: ts.wins, l: ts.losses, t: ts.ties } : { w: 0, l: 0, t: 0 };
-  const hWins = (c?.wins ?? 0) + live.w;
-  const hLosses = (c?.losses ?? 0) + live.l;
-  const hTies = (c?.ties ?? 0) + live.t;
-  const hGames = hWins + hLosses + hTies;
   const managerName = (id: number | null) => (id ? managers.find((m) => m.id === id)?.name ?? `#${id}` : "—");
 
   return (
@@ -130,14 +123,14 @@ export default async function ManagerProfilePage({ params }: { params: { id: str
           first: seasons.length ? seasons[seasons.length - 1].season : null,
           last: ts ? seasonNow : latest?.season ?? null,
           notes: manager.notes,
-          wins: hWins,
-          losses: hLosses,
-          ties: hTies,
-          winPct: hGames > 0 ? (hWins + hTies / 2) / hGames : c?.winPct ?? 0,
+          wins: c?.wins ?? 0,
+          losses: c?.losses ?? 0,
+          ties: c?.ties ?? 0,
+          winPct: c?.winPct ?? 0,
           titles: c?.titles ?? 0,
           runnerUps: c?.runnerUps ?? 0,
-          seasons: (c?.seasons ?? 0) + (ts ? 1 : 0),
-          hasRecord: hGames > 0,
+          seasons: c?.seasons ?? 0,
+          hasRecord: !!c && c.wins + c.losses + c.ties > 0,
         }}
       />
       <BannerRafters banners={banners} />

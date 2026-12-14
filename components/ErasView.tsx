@@ -17,9 +17,10 @@ export default function ErasView({ h, currentSeason }: { h: ManagerHistory; curr
   const titles = rows.filter((r) => r.champion).map((r) => r.season);
   const lastTitle = titles.length ? titles[titles.length - 1] : null;
   const sinceTitle = lastTitle != null ? currentSeason - lastTitle : null;
-  const best = [...rows].sort((a, b) => a.rank - b.rank || b.winPct - a.winPct)[0];
-  const worst = [...rows].sort((a, b) => b.rank - a.rank || a.winPct - b.winPct)[0];
-  const avg = rows.reduce((n, r) => n + r.rank, 0) / rows.length;
+  const done = rows.some((r) => !r.inProgress) ? rows.filter((r) => !r.inProgress) : rows; // a season still being played doesn't count toward best/worst/average
+  const best = [...done].sort((a, b) => a.rank - b.rank || b.winPct - a.winPct)[0];
+  const worst = [...done].sort((a, b) => b.rank - a.rank || a.winPct - b.winPct)[0];
+  const avg = done.reduce((n, r) => n + r.rank, 0) / done.length;
 
   return (
     <section className="mb-12">
@@ -58,7 +59,7 @@ export default function ErasView({ h, currentSeason }: { h: ManagerHistory; curr
           {rows.map((r, i) => (
             <g key={r.season}>
               <circle cx={x(i)} cy={y(r.rank)} r={r.champion ? 7 : 4.5} fill={r.champion ? "#D9A441" : "#2B6CB5"} stroke={r.champion ? "#8A6513" : "none"} strokeWidth="1.5">
-                <title>{`${r.season}: ${ord(r.rank)} of ${r.teamCount}${r.champion ? ", champion" : r.runnerUp ? ", runner-up" : ""}`}</title>
+                <title>{`${r.season}: ${ord(r.rank)} of ${r.teamCount}${r.champion ? ", champion" : r.runnerUp ? ", runner-up" : ""}${r.inProgress ? " (so far)" : ""}`}</title>
               </circle>
               <text x={x(i)} y={H + 16} textAnchor="middle" fontSize="12" fill="currentColor" fillOpacity="0.7">
                 {rows.length <= 7 ? `'${String(r.season).slice(2)}` : String(r.season).slice(2)}

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getLines } from "@/lib/lines";
 import { syncLines } from "@/lib/lines-store";
 import { runRaceSync } from "@/lib/race-sync";
+import { getLeagueMeta } from "@/lib/espn";
+import { ownershipStatus, saveSeasonOwnership } from "@/lib/ownership";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,5 +21,16 @@ export async function GET(req: Request) {
   const changes = await syncLines(lines);
   // The same daily run refreshes every award race (Vercel Hobby only allows two cron jobs): limited steps, best effort.
   const races = await runRaceSync().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ ok: true, teams: lines.teamsOk.length, failed: lines.teamsFailed, changes, races });
+  // Weekly: re-read this season's rosters so the manager pages (players owned, franchise player, all-time team) keep up.
+  const ownership = await (async () => {
+    try {
+      const season = (await getLeagueMeta()).season;
+      const last = (await ownershipStatus()).find((x) => x.season === season);
+      if (last && Date.now() - new Date(last.savedAt).getTime() < 6 * 24 * 3600 * 1000) return "fresh";
+      return await saveSeasonOwnership(season);
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+  })();
+  return NextResponse.json({ ok: true, teams: lines.teamsOk.length, failed: lines.teamsFailed, changes, races, ownership });
 }
