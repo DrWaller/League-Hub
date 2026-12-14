@@ -6,6 +6,7 @@
 import { sql } from "./db";
 import { getManagerSeasons } from "./content";
 import { norm } from "./lines";
+import { managerTeamKeys } from "./ownership";
 
 export interface FranchiseEntry {
   name: string;
@@ -24,7 +25,8 @@ async function loadAllPlayers(managerId: number): Promise<FranchiseEntry[]> {
     getManagerSeasons(),
   ]);
   if (owned.rows.length === 0 || stats.rows.length === 0) return [];
-  const mine = new Set(assignments.filter((a) => a.managerId === managerId).map((a) => `${a.season}|${a.teamId}`));
+  const newest = owned.rows.reduce((m, r) => Math.max(m, Number(r.season)), 0);
+  const mine = managerTeamKeys(assignments, managerId, newest);
   const pts = new Map<string, number>();
   for (const s of stats.rows) pts.set(`${s.season}|${s.player_id}`, Number(s.points));
   const seasonLength = new Map<number, number>();

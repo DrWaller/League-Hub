@@ -167,6 +167,25 @@ async function saveFantraxOwnership(season: number): Promise<{ saved: number; pe
   return { saved: rows.length, periods: 0, note: `${drafted} drafted player(s) added to the end-of-season owners.${unmatched.size ? ` Owner names not matched to a team: ${[...unmatched.entries()].map(([k, v]) => `${k} (${v})`).join(", ")}.` : ""}` };
 }
 
+// The set of "season|teamId" keys a manager held. For the newest season the manager rows may not be entered yet, so a
+// slot with no row that season goes to whoever held it most recently (same mapping as the Records page).
+export function managerTeamKeys(
+  assignments: { managerId: number | null; teamId: number; season: number }[],
+  managerId: number,
+  newestSeason: number,
+): Set<string> {
+  const keys = new Set(assignments.filter((a) => a.managerId === managerId).map((a) => `${a.season}|${a.teamId}`));
+  const has = new Set(assignments.filter((a) => a.season === newestSeason).map((a) => a.teamId));
+  const latest = new Map<number, { season: number; managerId: number | null }>();
+  for (const a of assignments) {
+    if (a.season >= newestSeason) continue;
+    const c = latest.get(a.teamId);
+    if (!c || a.season > c.season) latest.set(a.teamId, { season: a.season, managerId: a.managerId });
+  }
+  for (const [teamId, l] of latest) if (!has.has(teamId) && l.managerId === managerId) keys.add(`${newestSeason}|${teamId}`);
+  return keys;
+}
+
 export interface OwnedPlayer {
   name: string;
   position: string;
@@ -182,7 +201,8 @@ export async function loadOwnedPlayers(managerId: number, top = 6): Promise<{ pl
     getManagerSeasons(),
   ]);
   if (rows.rows.length === 0) return null;
-  const mine = new Set(assignments.filter((a) => a.managerId === managerId).map((a) => `${a.season}|${a.teamId}`));
+  const newest = rows.rows.reduce((m, r) => Math.max(m, Number(r.season)), 0);
+  const mine = managerTeamKeys(assignments, managerId, newest);
   const byPlayer = new Map<string, OwnedPlayer & { seen: Set<number> }>();
   const seasons = new Set<number>();
   for (const r of rows.rows) {
