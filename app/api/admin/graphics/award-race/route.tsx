@@ -203,7 +203,7 @@ export async function GET(req: NextRequest) {
       const award = buildTrendAwards(poolRows, meta.season, 5, { counts: slots, teamCount: teams.length }, undefined, rookies).find((a) => a.key === race);
       const ageOf = await loadAgeLookup(meta.season);
       title = award?.title ?? race;
-      tagline = { breakout: "Biggest jump into the Core tier or better", bounce: "Biggest rebound after a down year", improved: "Biggest gain on last season", calder: "Best rookie" }[race] ?? "";
+      tagline = { breakout: "Biggest jump into Core or better, and up his position ranks", bounce: "Biggest rebound after a down year", improved: "Biggest gain on last season", calder: "Best rookie" }[race] ?? "";
       rows = (award?.entries ?? []).map((e) => {
         const age = ageOf(e.name, e.position, meta.season);
         // Breakout: show "best before", "now" and the jump as their own columns instead of burying it in the detail line.
@@ -211,7 +211,8 @@ export async function GET(req: NextRequest) {
         if (bb) {
           const now = parseFloat(e.value);
           const before = parseFloat(bb[1]);
-          return { rank: e.rank, name: e.name, playerId: e.id, sub: `${e.position}${age ? ` - age ~${age}` : ""}`, value: e.value, gap: "", before: before.toFixed(2), jump: `${now - before >= 0 ? "+" : "-"}${Math.abs(now - before).toFixed(2)}` };
+          const rk = e.detail.match(/rank (\d+) to (\d+)/);
+          return { rank: e.rank, name: e.name, playerId: e.id, sub: `${e.position}${rk ? ` rank ${rk[1]} to ${rk[2]}` : ""}${age ? ` - age ~${age}` : ""}`, value: e.value, gap: "", before: before.toFixed(2), jump: `${now - before >= 0 ? "+" : "-"}${Math.abs(now - before).toFixed(2)}` };
         }
         return { rank: e.rank, name: e.name, playerId: e.id, sub: `${e.position}${age ? ` - age ~${age}` : ""} - ${e.detail}`, value: e.value, gap: "" };
       });

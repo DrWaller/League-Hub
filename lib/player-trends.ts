@@ -3,6 +3,7 @@
 // change; the current one is refreshed a few times a day), so a page load doesn't re-read ESPN.
 
 import { sql } from "./db";
+import { impactOf } from "./position-moves";
 import { getPlayerPool } from "./espn";
 import { getImportedSeason } from "./imported-seasons";
 import { rookieKey } from "./nhl-rookies";
@@ -243,8 +244,19 @@ export function buildTrendAwards(rows: PoolRow[], currentSeason: number, top = 5
       .slice(0, top)
       .map((x, i) => ({ id: x.l.id, name: x.l.name, position: x.l.position, rank: i + 1, value: x.value, detail: x.detail }));
 
+  // Position rank: where a skater stands among skaters at his exact position (C, LW, RW, D) on points per game, among
+  // players with enough games that season. Same idea as the Rankings page, so a Breakout is judged by how far he climbed
+  // his own position as well as by his jump in points per game.
+  const posRankIn = (m: Map<number, Line>, l: Line, isCurrent: boolean): number | null => {
+    if (!qualifies(l, isCurrent)) return null;
+    let above = 0;
+    for (const x of m.values()) if (x.position === l.position && qualifies(x, isCurrent) && x.ppg > l.ppg) above++;
+    return above + 1;
+  };
   // Breakout: elite now, never elite in the last three seasons. He needs at least one earlier season on record
-  // (a player with none is a rookie and belongs to the Calder).
+  // (a player with none is a rookie and belongs to the Calder). Ranked by the jump in points per game (in standard
+  // deviations) plus the Rankings page's Impact for his climb up his position (his latest earlier season to now; log
+  // scale, so LW 40th to 5th counts for more than 12th to 3rd, and anything below 60th counts as 60th).
   const breakout = [...cur.values()]
     .filter((l) => groupOf(l.position) === "S" && qualifies(l, true) && rosterable(l) && isEliteNow(l))
     .map((l) => {
@@ -253,7 +265,14 @@ export function buildTrendAwards(rows: PoolRow[], currentSeason: number, top = 5
       if (wasElite(l)) return null;
       const best = Math.max(...history.map((p) => p.ppg));
       const g = groupOf(l.position);
-      return { l, score: (l.ppg - best) / sdPpg[g], value: `${f2(l.ppg)} pts/gm`, detail: `best before: ${f2(best)}` };
+      const lastIdx = prev.findIndex((m) => qualifies(m.get(l.id), false));
+      const lastLine = prev[lastIdx].get(l.id)!;
+      const lastRank = posRankIn(prev[lastIdx], lastLine, false);
+      const nowRank = posRankIn(cur, l, true);
+      const jump = (l.ppg - best) / sdPpg[g];
+      const climb = lastRank !== null && nowRank !== null ? impactOf(lastRank, nowRank, 0) : 0;
+      const rankText = lastRank !== null && nowRank !== null ? ` · ${l.position} rank ${lastRank} to ${nowRank}${lastIdx > 0 ? ` (since ${currentSeason - 1 - lastIdx})` : ""}` : "";
+      return { l, score: jump + Math.max(0, climb), value: `${f2(l.ppg)} pts/gm`, detail: `best before: ${f2(best)}${rankText}` };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
@@ -357,7 +376,7 @@ export function buildTrendAwards(rows: PoolRow[], currentSeason: number, top = 5
   }
 
   return [
-    { key: "breakout", title: "Breakout Player", blurb: `Finalists for the biggest jump into the Core tier or better (by points per game, with separate forward and defence cutoffs; coming within 0.05 of Core counts) for the first time: not Core in any of the last three seasons. A breakout should be a player who stays elite, so age and the earlier seasons are shown. Skaters only: goalies are recognised by the Vezina and Jennings. Players with no earlier season are left to the Calder. Rosterable players only (Depth tier or better).`, entries: entries(breakout), why },
+    { key: "breakout", title: "Breakout Player", blurb: `Finalists for the biggest jump into the Core tier or better (by points per game, with separate forward and defence cutoffs; coming within 0.05 of Core counts) for the first time: not Core in any of the last three seasons. Ranked by the jump in points per game plus how far he climbed his own position (for example LW 40th to 5th), weighted toward the top of the position like the Rankings page. A breakout should be a player who stays elite, so age and the earlier seasons are shown. Skaters only: goalies are recognised by the Vezina and Jennings. Players with no earlier season are left to the Calder. Rosterable players only (Depth tier or better).`, entries: entries(breakout), why },
     { key: "bounce", title: "Bounce Back Player", blurb: `Last year's points per game fell ${DOWN_SEASON_DROP * 100}% or more, and he is back to ${BOUNCE_RECOVERY * 100}% of the earlier level. Ranked by the rebound. Rosterable players only.`, entries: entries(bounce) },
     { key: "improved", title: "Most Improved Player", blurb: "Biggest gain on last season, combining the change in points per game and the change in total points. Rosterable players only (Depth tier or better).", entries: entries(improved) },
     { key: "calder", title: "Calder Trophy", blurb: "Best rookie by total fantasy points, owned or not. Who counts as a rookie comes from the NHL's own rookie list (under 26, and little NHL time before). Goalies and skaters compete together; total points count volume, so a goalie with only a few starts can't win.", entries: entries(calder) },
