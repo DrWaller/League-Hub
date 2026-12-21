@@ -1,6 +1,7 @@
 import { getAltUniverse, winEq, fmtWins, fmtRec, heat } from "@/lib/alt-universe";
 import { getTeamLogos } from "@/lib/content";
 import TeamLogo from "@/components/TeamLogo";
+import AltGrid, { type AltTeam, type AltCell } from "@/components/AltGrid";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Alternate Universe Standings" };
@@ -15,8 +16,25 @@ export default async function AltUniversePage() {
       </div>
     );
   }
-  const cols = data.rows.map((r) => r.id);
-  const name = new Map<number, string>(data.rows.map((r) => [r.id, r.name] as [number, string]));
+  const teams: AltTeam[] = data.rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    logo: logos[r.id],
+    rec: fmtRec(r.actual),
+    realRank: r.actualRank,
+    fairRank: r.fairRank,
+    avgWins: r.avgWins.toFixed(1),
+    luck: r.luck,
+  }));
+  const cells: Record<number, Record<number, AltCell>> = {};
+  for (const r of data.rows)
+    cells[r.id] = Object.fromEntries(
+      data.rows.map((c) => {
+        const rec = r.cells[c.id];
+        const w = winEq(rec);
+        return [c.id, { wins: w, label: fmtWins(w), rec: fmtRec(rec), bg: heat(data.games ? w / data.games : 0.5) }];
+      }),
+    );
   return (
     <div>
       <h1 className="font-display text-3xl mb-1">Alternate Universe</h1>
@@ -54,33 +72,8 @@ export default async function AltUniversePage() {
       </div>
 
       <h2 className="font-display text-xl mb-1">Every team on every schedule</h2>
-      <p className="text-xs text-muted mb-2">Rows are teams; each column is whose schedule they played (in the same order as the rows). Numbers are wins; the outlined diagonal is the real record.</p>
-      <div className="border border-ice-line bg-white p-2 mb-3">
-        <div className="grid items-center gap-px" style={{ gridTemplateColumns: `minmax(70px,1fr) repeat(${cols.length}, 26px) 34px` }}>
-          <div />
-          {cols.map((c) => (
-            <div key={c} className="flex justify-center py-1">
-              <TeamLogo url={logos[c]} name={name.get(c) ?? ""} size={22} />
-            </div>
-          ))}
-          <div className="text-[10px] text-muted text-center">avg</div>
-          {data.rows.map((r) => (
-            <div key={r.id} className="contents">
-              <div className="text-xs truncate pr-1 py-1">{r.name}</div>
-              {cols.map((c) => {
-                const rec = r.cells[c];
-                const pct = data.games ? winEq(rec) / data.games : 0.5;
-                return (
-                  <div key={c} title={`${r.name} on ${name.get(c)}'s schedule: ${fmtRec(rec)}`} className={`text-center text-[11px] font-tabular py-1 ${c === r.id ? "font-bold ring-1 ring-rink ring-inset" : ""}`} style={{ background: heat(pct) }}>
-                    {fmtWins(winEq(rec))}
-                  </div>
-                );
-              })}
-              <div className="text-center text-[11px] font-tabular font-semibold">{r.avgWins.toFixed(1)}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <p className="text-xs text-muted mb-2">Tap a team to see its record on each manager&apos;s schedule, using the same weekly scores.</p>
+      <AltGrid teams={teams} cells={cells} games={data.games} />
 
       <h2 className="font-display text-xl mb-1">Easiest and toughest schedules</h2>
       <p className="text-xs text-muted mb-2">Average wins everyone else would have on each manager&apos;s schedule.</p>

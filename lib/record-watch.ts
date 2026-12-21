@@ -17,6 +17,7 @@ export interface WatchItem {
   who: string; // the chaser
   progress: number; // 0..1+ (1 = tied / reached)
   broken: boolean;
+  gap: string; // plain-English distance from the record ("8.40 short", "12.5 pts ahead")
   note?: string;
 }
 
@@ -70,22 +71,22 @@ export function computeRecordWatch(managers: RecManager[], past: RecSeason[], cu
   const hi = [...games].sort((a, b) => b.score - a.score)[0];
   const hiRec = prior.highScores[0];
   if (hi && hiRec)
-    items.push({ id: "hi", group: "Single game", title: "Highest score in a week", holder: `${hiRec.managerName ?? hiRec.teamName}, ${hiRec.season}`, record: f2(hiRec.score), now: f2(hi.score), who: `${who(hi.id)}, week ${hi.week}`, progress: hi.score / hiRec.score, broken: hi.score > hiRec.score });
+    items.push({ id: "hi", group: "Single game", title: "Highest score in a week", holder: `${hiRec.managerName ?? hiRec.teamName}, ${hiRec.season}`, record: f2(hiRec.score), now: f2(hi.score), who: `${who(hi.id)}, week ${hi.week}`, gap: hi.score > hiRec.score ? `${f2(hi.score - hiRec.score)} over` : `${f2(hiRec.score - hi.score)} short`, progress: hi.score / hiRec.score, broken: hi.score > hiRec.score });
   const lo = [...games].sort((a, b) => a.score - b.score)[0];
   const loRec = prior.lowScores[0];
   if (lo && loRec)
-    items.push({ id: "lo", group: "Single game", title: "Lowest score in a week", holder: `${loRec.managerName ?? loRec.teamName}, ${loRec.season}`, record: f2(loRec.score), now: f2(lo.score), who: `${who(lo.id)}, week ${lo.week}`, progress: lo.score > 0 ? loRec.score / lo.score : 2, broken: lo.score < loRec.score });
+    items.push({ id: "lo", group: "Single game", title: "Lowest score in a week", holder: `${loRec.managerName ?? loRec.teamName}, ${loRec.season}`, record: f2(loRec.score), now: f2(lo.score), who: `${who(lo.id)}, week ${lo.week}`, gap: lo.score < loRec.score ? `${f2(loRec.score - lo.score)} lower` : `${f2(lo.score - loRec.score)} above`, progress: lo.score > 0 ? loRec.score / lo.score : 2, broken: lo.score < loRec.score });
   const blow = games.filter((g) => g.score > g.oppScore).sort((a, b) => b.score - b.oppScore - (a.score - a.oppScore))[0];
   const blowRec = prior.biggestWins[0];
   if (blow && blowRec) {
     const mg = blow.score - blow.oppScore;
-    items.push({ id: "blow", group: "Single game", title: "Biggest blowout", holder: `${blowRec.managerName ?? blowRec.teamName}, ${blowRec.season}`, record: `by ${f2(blowRec.margin)}`, now: `by ${f2(mg)}`, who: `${who(blow.id)} over ${who(blow.opp)}, week ${blow.week}`, progress: mg / blowRec.margin, broken: mg > blowRec.margin });
+    items.push({ id: "blow", group: "Single game", title: "Biggest blowout", holder: `${blowRec.managerName ?? blowRec.teamName}, ${blowRec.season}`, record: `by ${f2(blowRec.margin)}`, now: `by ${f2(mg)}`, who: `${who(blow.id)} over ${who(blow.opp)}, week ${blow.week}`, gap: mg > blowRec.margin ? `${f2(mg - blowRec.margin)} bigger` : `${f2(blowRec.margin - mg)} short`, progress: mg / blowRec.margin, broken: mg > blowRec.margin });
   }
   const close = games.filter((g) => g.score > g.oppScore).sort((a, b) => a.score - a.oppScore - (b.score - b.oppScore))[0];
   const closeRec = prior.closestGames[0];
   if (close && closeRec) {
     const mg = close.score - close.oppScore;
-    items.push({ id: "close", group: "Single game", title: "Closest finish", holder: `${closeRec.managerName ?? closeRec.teamName}, ${closeRec.season}`, record: `by ${f2(closeRec.margin)}`, now: `by ${f2(mg)}`, who: `${who(close.id)} over ${who(close.opp)}, week ${close.week}`, progress: mg > 0 ? closeRec.margin / mg : 2, broken: mg < closeRec.margin });
+    items.push({ id: "close", group: "Single game", title: "Closest finish", holder: `${closeRec.managerName ?? closeRec.teamName}, ${closeRec.season}`, record: `by ${f2(closeRec.margin)}`, now: `by ${f2(mg)}`, who: `${who(close.id)} over ${who(close.opp)}, week ${close.week}`, gap: mg < closeRec.margin ? `${f2(closeRec.margin - mg)} closer` : `${f2(mg - closeRec.margin)} too wide`, progress: mg > 0 ? closeRec.margin / mg : 2, broken: mg < closeRec.margin });
   }
 
   // ---- Season pace (a team needs 3+ games before its pace means anything) ----
@@ -94,16 +95,16 @@ export function computeRecordWatch(managers: RecManager[], past: RecSeason[], cu
   const pfLead = [...pace].sort((a, b) => proj(b) - proj(a))[0];
   const pfRec = prior.highScoringSeasons[0];
   if (pfLead && pfRec)
-    items.push({ id: "pf", group: "Season pace", title: "Most points in a season", holder: `${pfRec.managerName}, ${pfRec.season}`, record: `${comma(pfRec.pointsFor)} pts`, now: `${comma(proj(pfLead))} pts pace`, who: `${who(pfLead.id)} (${comma(pfLead.pf)} so far)`, progress: proj(pfLead) / pfRec.pointsFor, broken: proj(pfLead) > pfRec.pointsFor, note: remaining ? `${remaining} week${remaining === 1 ? "" : "s"} left` : undefined });
+    items.push({ id: "pf", group: "Season pace", title: "Most points in a season", holder: `${pfRec.managerName}, ${pfRec.season}`, record: `${comma(pfRec.pointsFor)} pts`, now: `${comma(proj(pfLead))} pts pace`, who: `${who(pfLead.id)} (${comma(pfLead.pf)} so far)`, gap: proj(pfLead) > pfRec.pointsFor ? `${comma(proj(pfLead) - pfRec.pointsFor)} pts ahead` : `${comma(pfRec.pointsFor - proj(pfLead))} pts short`, progress: proj(pfLead) / pfRec.pointsFor, broken: proj(pfLead) > pfRec.pointsFor, note: remaining ? `${remaining} week${remaining === 1 ? "" : "s"} left` : undefined });
   const wp = (t: S) => (t.w + t.t / 2) / t.gp;
   const best = [...pace].sort((a, b) => wp(b) - wp(a))[0];
   const bestRec = prior.bestSeasons[0];
   if (best && bestRec)
-    items.push({ id: "best", group: "Season pace", title: "Best regular-season record", holder: `${bestRec.managerName}, ${bestRec.season}`, record: `${bestRec.wins}-${bestRec.losses}-${bestRec.ties} (${pct(bestRec.winPct)})`, now: `${best.w}-${best.l}-${best.t} (${pct(wp(best))})`, who: who(best.id), progress: wp(best) / bestRec.winPct, broken: wp(best) > bestRec.winPct && remaining === 0 });
+    items.push({ id: "best", group: "Season pace", title: "Best regular-season record", holder: `${bestRec.managerName}, ${bestRec.season}`, record: `${bestRec.wins}-${bestRec.losses}-${bestRec.ties} (${pct(bestRec.winPct)})`, now: `${best.w}-${best.l}-${best.t} (${pct(wp(best))})`, who: who(best.id), gap: wp(best) > bestRec.winPct ? `${((wp(best) - bestRec.winPct) * 100).toFixed(1)} pts ahead` : `${((bestRec.winPct - wp(best)) * 100).toFixed(1)} pts short`, progress: wp(best) / bestRec.winPct, broken: wp(best) > bestRec.winPct && remaining === 0 });
   const worst = [...pace].sort((a, b) => wp(a) - wp(b))[0];
   const worstRec = prior.worstSeasons[0];
   if (worst && worstRec)
-    items.push({ id: "worst", group: "Season pace", title: "Worst regular-season record", holder: `${worstRec.managerName}, ${worstRec.season}`, record: `${worstRec.wins}-${worstRec.losses}-${worstRec.ties} (${pct(worstRec.winPct)})`, now: `${worst.w}-${worst.l}-${worst.t} (${pct(wp(worst))})`, who: who(worst.id), progress: wp(worst) > 0 ? worstRec.winPct / wp(worst) : 2, broken: wp(worst) < worstRec.winPct && remaining === 0 });
+    items.push({ id: "worst", group: "Season pace", title: "Worst regular-season record", holder: `${worstRec.managerName}, ${worstRec.season}`, record: `${worstRec.wins}-${worstRec.losses}-${worstRec.ties} (${pct(worstRec.winPct)})`, now: `${worst.w}-${worst.l}-${worst.t} (${pct(wp(worst))})`, who: who(worst.id), gap: wp(worst) < worstRec.winPct ? `${((worstRec.winPct - wp(worst)) * 100).toFixed(1)} pts lower` : `${((wp(worst) - worstRec.winPct) * 100).toFixed(1)} pts above`, progress: wp(worst) > 0 ? worstRec.winPct / wp(worst) : 2, broken: wp(worst) < worstRec.winPct && remaining === 0 });
 
   // ---- Career: live totals (finished seasons + this one) for the managers playing now ----
   const career = new Map(priorAll.careers.map((c) => [c.managerId, { name: c.name, w: c.wins, pf: c.pointsFor }]));
@@ -119,18 +120,18 @@ export function computeRecordWatch(managers: RecManager[], past: RecSeason[], cu
     // Next round number of wins (every 25).
     const wTarget = (Math.floor(m.w / 25) + 1) * 25;
     if (wTarget - m.w <= remaining)
-      items.push({ id: `w-${id}`, group: "Career", title: `${wTarget} career wins`, holder: "Milestone", record: `${wTarget} wins`, now: `${m.w % 1 ? m.w.toFixed(1) : m.w} wins`, who: m.name, progress: m.w / wTarget, broken: false, note: `${wTarget - m.w} to go, ${remaining} week${remaining === 1 ? "" : "s"} left` });
+      items.push({ id: `w-${id}`, group: "Career", title: `${wTarget} career wins`, holder: "Milestone", record: `${wTarget} wins`, now: `${m.w % 1 ? m.w.toFixed(1) : m.w} wins`, who: m.name, gap: `${wTarget - m.w} to go`, progress: m.w / wTarget, broken: false, note: `${wTarget - m.w} to go, ${remaining} week${remaining === 1 ? "" : "s"} left` });
     // Next round number of points (every 1,000).
     const avg = m.pf / Math.max(1, m.gp);
     const pTarget = (Math.floor(m.pf / 1000) + 1) * 1000;
     if (pTarget - m.pf <= avg * remaining * 1.15) {
       const left = pTarget - m.pf;
-      items.push({ id: `p-${id}`, group: "Career", title: `${comma(pTarget)} career points`, holder: "Milestone", record: `${comma(pTarget)} pts`, now: `${comma(m.pf)} pts`, who: m.name, progress: m.pf / pTarget, broken: false, note: `${comma(left)} to go` });
+      items.push({ id: `p-${id}`, group: "Career", title: `${comma(pTarget)} career points`, holder: "Milestone", record: `${comma(pTarget)} pts`, now: `${comma(m.pf)} pts`, who: m.name, gap: `${comma(left)} to go`, progress: m.pf / pTarget, broken: false, note: `${comma(left)} to go` });
     }
     // Passing the next manager above in career wins.
     const above = everyoneWins.filter((o) => o.id !== id && o.w > m.w).sort((a, b) => a.w - b.w)[0];
     if (above && above.w - m.w <= remaining)
-      items.push({ id: `pass-${id}`, group: "Career", title: `Pass ${above.name} in career wins`, holder: `${above.name}, ${above.w % 1 ? above.w.toFixed(1) : above.w} wins`, record: `${above.w} wins`, now: `${m.w % 1 ? m.w.toFixed(1) : m.w} wins`, who: m.name, progress: m.w / above.w, broken: false, note: `${(above.w - m.w).toFixed(above.w % 1 || m.w % 1 ? 1 : 0)} behind` });
+      items.push({ id: `pass-${id}`, group: "Career", title: `Pass ${above.name} in career wins`, holder: `${above.name}, ${above.w % 1 ? above.w.toFixed(1) : above.w} wins`, record: `${above.w} wins`, now: `${m.w % 1 ? m.w.toFixed(1) : m.w} wins`, who: m.name, gap: `${(above.w - m.w).toFixed(above.w % 1 || m.w % 1 ? 1 : 0)} behind`, progress: m.w / above.w, broken: false, note: `${(above.w - m.w).toFixed(above.w % 1 || m.w % 1 ? 1 : 0)} behind` });
   }
 
   items.sort((a, b) => Number(b.broken) - Number(a.broken) || b.progress - a.progress);
