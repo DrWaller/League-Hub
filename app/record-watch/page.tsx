@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getLeagueMeta } from "@/lib/espn";
 import { getRecordWatch } from "@/lib/records-data";
 import type { WatchGroup } from "@/lib/record-watch";
@@ -11,9 +12,10 @@ const GROUPS: { key: WatchGroup; blurb: string }[] = [
   { key: "Career", blurb: "Milestones and passing moves that are reachable before the regular season ends." },
 ];
 
-export default async function RecordWatchPage() {
+export default async function RecordWatchPage({ searchParams }: { searchParams?: { from?: string } }) {
   const meta = await getLeagueMeta();
-  const data = await getRecordWatch(meta.season).catch(() => null);
+  const fromYear = Number(searchParams?.from) || null;
+  const data = await getRecordWatch(meta.season, fromYear).catch(() => null);
   if (!data) {
     return (
       <div>
@@ -27,10 +29,15 @@ export default async function RecordWatchPage() {
     <div>
       <h1 className="font-display text-3xl mb-1">Record Watch</h1>
       <p className="text-muted mb-4 max-w-prose">
-        Who is closest to breaking a league record this season. Compared with the record book from before {data.season}, through week {data.played} of {data.total}.
+        Who is closest to breaking a league record this season. Compared with the record book from before {data.season}{fromYear ? ` (single-game and season records from ${fromYear} on)` : ""}, through week {data.played} of {data.total}.
         {broken > 0 ? ` ${broken} record${broken === 1 ? " has" : "s have"} already fallen.` : ""}
       </p>
-      <a href="/api/cards/record-watch" download="record-watch.png" className="inline-block text-xs uppercase tracking-widest border border-ice-line px-3 py-1.5 text-rink hover:bg-ice-panel mb-5">
+      {/* Same switch as the Records page: which seasons the single-game and season records count. Career milestones always use every season. */}
+      <div className="inline-flex items-center gap-1 rounded-full bg-ice-panel p-1 font-body mb-4 mr-3">
+        <Link href="/record-watch" scroll={false} className={`px-3 py-1 text-xs rounded-full transition ${!fromYear ? "bg-rink text-ice shadow-sm" : "text-muted hover:text-rink"}`}>All seasons</Link>
+        <Link href="/record-watch?from=2021" scroll={false} className={`px-3 py-1 text-xs rounded-full transition ${fromYear ? "bg-rink text-ice shadow-sm" : "text-muted hover:text-rink"}`}>2021 on</Link>
+      </div>
+      <a href={`/api/cards/record-watch${fromYear ? `?from=${fromYear}` : ""}`} download="record-watch.png" className="inline-block text-xs uppercase tracking-widest border border-ice-line px-3 py-1.5 text-rink hover:bg-ice-panel mb-5">
         Download graphic
       </a>
 

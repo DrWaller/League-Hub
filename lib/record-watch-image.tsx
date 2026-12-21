@@ -8,7 +8,7 @@ export async function renderRecordWatch(opts: { data: RecordWatch; footer?: stri
   const rows = data.items.slice(0, Math.min(4, opts.n ?? 4));
   return frame({
     title: "Record Watch",
-    subtitle: `Closest to the record book · week ${data.played} of ${data.total}`,
+    subtitle: `Closest to the record book${data.from ? ` (${data.from} on)` : ""} · week ${data.played} of ${data.total}`,
     footer: opts.footer,
     compactHeader: false,
     body: ({ display }) => (

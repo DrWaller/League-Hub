@@ -25,17 +25,21 @@ export interface RecordWatch {
   played: number;
   total: number;
   items: WatchItem[];
+  from: number | null; // single-game and season records only count seasons from this year on
 }
 
 const f2 = (n: number) => n.toFixed(2);
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 const comma = (n: number) => Math.round(n).toLocaleString("en-US");
 
-export function computeRecordWatch(managers: RecManager[], past: RecSeason[], current: RecSeason): RecordWatch | null {
+export function computeRecordWatch(managers: RecManager[], past: RecSeason[], current: RecSeason, from: number | null = null): RecordWatch | null {
   const finals = regularSeasonFinals(current.matchups);
   if (finals.length === 0) return null;
   const nameOf = new Map(managers.map((m) => [m.id, m.name]));
-  const prior = buildRecords(managers, past);
+  // Career milestones always use every season; the single-game and season records can start at a cutoff year
+  // (the Records page's "2021 on" switch, since scoring changed slightly in 2021).
+  const priorAll = buildRecords(managers, past);
+  const prior = from ? buildRecords(managers, past.filter((r) => r.season >= from)) : priorAll;
   const teamById = new Map(current.teams.map((t) => [t.id, t]));
   const who = (id: number) => {
     const t = teamById.get(id);
@@ -102,7 +106,7 @@ export function computeRecordWatch(managers: RecManager[], past: RecSeason[], cu
     items.push({ id: "worst", group: "Season pace", title: "Worst regular-season record", holder: `${worstRec.managerName}, ${worstRec.season}`, record: `${worstRec.wins}-${worstRec.losses}-${worstRec.ties} (${pct(worstRec.winPct)})`, now: `${worst.w}-${worst.l}-${worst.t} (${pct(wp(worst))})`, who: who(worst.id), progress: wp(worst) > 0 ? worstRec.winPct / wp(worst) : 2, broken: wp(worst) < worstRec.winPct && remaining === 0 });
 
   // ---- Career: live totals (finished seasons + this one) for the managers playing now ----
-  const career = new Map(prior.careers.map((c) => [c.managerId, { name: c.name, w: c.wins, pf: c.pointsFor }]));
+  const career = new Map(priorAll.careers.map((c) => [c.managerId, { name: c.name, w: c.wins, pf: c.pointsFor }]));
   const live = new Map<number, { name: string; w: number; pf: number; gp: number }>();
   for (const t of teams) {
     const mid = teamById.get(t.id)?.managerId;
@@ -130,5 +134,5 @@ export function computeRecordWatch(managers: RecManager[], past: RecSeason[], cu
   }
 
   items.sort((a, b) => Number(b.broken) - Number(a.broken) || b.progress - a.progress);
-  return { season: current.season, played, total, items };
+  return { season: current.season, played, total, items, from };
 }

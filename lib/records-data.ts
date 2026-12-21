@@ -85,8 +85,8 @@ export async function loadRecords(currentSeason: number) {
 }
 
 // Record Watch: the season in progress against the books from before it. Null when no week has been played.
-export async function getRecordWatch(currentSeason: number) {
+export async function getRecordWatch(currentSeason: number, from: number | null = null) {
   const { recSeasons, currentGames, managers } = await loadRecords(currentSeason);
   if (!currentGames) return null;
-  return computeRecordWatch(managers, recSeasons, currentGames);
+  return computeRecordWatch(managers, recSeasons, currentGames, from);
 }
