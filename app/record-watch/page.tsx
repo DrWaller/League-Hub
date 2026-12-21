@@ -16,7 +16,7 @@ const TYPE_BLURB: Record<WatchGroup, string> = {
   "Season pace": "a full season, at the current pace",
   Career: "a career milestone",
 };
-const CLOSE = 0.9; // 90% of the way there counts as "within reach"
+const CLOSE = 0.95; // 95% of the way there counts as "within reach"
 
 function Card({ i }: { i: WatchItem }) {
   const pct = Math.max(2, Math.min(100, i.progress * 100));
@@ -32,7 +32,7 @@ function Card({ i }: { i: WatchItem }) {
           <div className="font-medium leading-tight">{i.title}</div>
         </div>
         <span className={`shrink-0 text-[11px] font-bold font-tabular rounded-full px-2.5 py-1 ${pill}`}>
-          {i.broken ? `Broken · ${i.gap}` : i.gap}
+          {i.broken ? `Broken · ${i.gap}` : i.progress >= 1 ? "Tied" : i.gap}
         </span>
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-3">
@@ -110,7 +110,7 @@ export default async function RecordWatchPage({ searchParams }: { searchParams?:
         </div>
         <div className={tile}>
           <div className="font-display text-2xl leading-none text-green-700">{all.filter((i) => !i.broken && i.progress >= CLOSE).length}</div>
-          <div className="text-[11px] uppercase tracking-widest text-muted mt-1">Within 10%</div>
+          <div className="text-[11px] uppercase tracking-widest text-muted mt-1">Within 5%</div>
         </div>
         <div className={tile}>
           <div className="font-display text-2xl leading-none">{all.length}</div>
@@ -139,7 +139,7 @@ export default async function RecordWatchPage({ searchParams }: { searchParams?:
       </div>
 
       <Section title="Records broken" sub="Already past the old mark this season." items={broken} />
-      <Section title="Within reach" sub="At least 90% of the way to the record." items={close} />
+      <Section title="Within reach" sub="At least 95% of the way to the record." items={close} />
       <Section title="On the radar" sub={type ? `Chasing ${TYPE_BLURB[type]}.` : "Further back, but still in the chase."} items={radar} />
       {shown.length === 0 && <p className="text-muted">Nothing to show for this view yet.</p>}
     </div>

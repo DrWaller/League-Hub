@@ -66,7 +66,7 @@ export default function AltGrid({ teams, cells, games }: { teams: AltTeam[]; cel
         </div>
         {best && worst && (
           <p className="px-3 py-2 text-xs text-muted border-b border-ice-line">
-            Best on <b className="text-rink">{best.o.id === t.id ? "his own" : `${best.o.name}'s`}</b> schedule ({best.c.rec}), worst on <b className="text-rink">{worst.o.id === t.id ? "his own" : `${worst.o.name}'s`}</b> ({worst.c.rec}).
+            Best schedule: <b className="text-rink">{best.o.id === t.id ? "his own" : best.o.name}</b> ({best.c.rec}) · worst: <b className="text-rink">{worst.o.id === t.id ? "his own" : worst.o.name}</b> ({worst.c.rec})
           </p>
         )}
         <div className="divide-y divide-ice-line">
