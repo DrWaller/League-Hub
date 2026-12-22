@@ -207,11 +207,11 @@ export default function TeamMakeup({ data, selected, logos }: { data: Data; sele
               {(["F", "D", "G"] as const).map((g) => (
                 <tr key={g} className="border-b border-ice-line last:border-0">
                   <td className="px-3 py-2 font-semibold">{GROUP_LABEL[g]}</td>
-                  <td className="text-center text-muted">under {f2(c[g].depth)}</td>
-                  {(["depth", "elite", "superstar", "franchise"] as const).map((k) => (
+                  <td className="text-center text-muted">{c[g].bench != null ? `under ${f2(c[g].bench)}` : "—"}</td>
+                  {(["bench", "depth", "elite", "superstar", "franchise"] as const).map((k) => (
                     <td key={k} className="text-center">
-                      {f2(c[g][k])}+
-                      {g === "G" ? <div className="text-[10px] text-muted">≈ {Math.round(c[g][k] * data.seasonGames)} pts</div> : null}
+                      {c[g][k] != null ? `${f2(c[g][k]!)}+` : "—"}
+                      {g === "G" && c[g][k] != null ? <div className="text-[10px] text-muted">≈ {Math.round(c[g][k]! * data.seasonGames)} pts</div> : null}
                     </td>
                   ))}
                 </tr>
