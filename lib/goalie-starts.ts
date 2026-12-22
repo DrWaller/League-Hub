@@ -41,7 +41,7 @@ async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameR
           const d = await res.json();
           return { data: (d?.data ?? []) as any[], total: Number.isFinite(Number(d?.total)) ? Number(d.total) : null };
         }
-        console.error(`NHL goalie log page ${start} failed: HTTP ${res.status}`);
+        console.error(`NHL goalie log page ${start} failed: HTTP ${res.status} ${(await res.text().catch(() => "")).slice(0, 300)} :: ${url.slice(0, 400)}`);
       } catch (err) {
         console.error(`NHL goalie log page ${start} failed`, err);
       }
