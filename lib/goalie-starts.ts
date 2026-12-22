@@ -26,13 +26,16 @@ type TeamGame = { gameId: number; date: string; starter: number | null; played: 
 // 2-4 games (so a goalie's start share was mostly the prior). Page through with an explicit limit and a unique sort.
 const PAGE = 100;
 async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameRow[] | null> {
-  const exp = `gameTypeId=2 and seasonId=${SEASON_ID(season)}`;
+  // The NHL now rejects a per-game query filtered by seasonId ("Unsupported request (SEASON)"), so the season is cut by
+  // game date instead; the seasonId form stays as a fallback in case that changes back.
+  const exps = [`gameTypeId=2 and gameDate>="${season - 1}-09-01" and gameDate<="${season}-08-01"`, `gameTypeId=2 and seasonId=${SEASON_ID(season)}`];
+  let exp = exps[0];
   const sort = JSON.stringify([
     { property: "gameId", direction: "ASC" },
     { property: "playerId", direction: "ASC" },
   ]);
-  const page = async (start: number): Promise<{ data: any[]; total: number | null } | null> => {
-    const url = `https://api.nhle.com/stats/rest/en/goalie/summary?isAggregate=false&isGame=true&limit=${PAGE}&start=${start}&sort=${encodeURIComponent(sort)}&cayenneExp=${encodeURIComponent(exp)}`;
+  const page = async (start: number, ex: string = exp): Promise<{ data: any[]; total: number | null } | null> => {
+    const url = `https://api.nhle.com/stats/rest/en/goalie/summary?isAggregate=false&isGame=true&limit=${PAGE}&start=${start}&sort=${encodeURIComponent(sort)}&cayenneExp=${encodeURIComponent(ex)}`;
     // Retry: one failed page used to throw away the whole season's start log (and every goalie rating with it).
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -41,7 +44,8 @@ async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameR
           const d = await res.json();
           return { data: (d?.data ?? []) as any[], total: Number.isFinite(Number(d?.total)) ? Number(d.total) : null };
         }
-        console.error(`NHL goalie log page ${start} failed: HTTP ${res.status} ${(await res.text().catch(() => "")).slice(0, 300)} :: ${url.slice(0, 400)}`);
+        console.error(`NHL goalie log page ${start} failed: HTTP ${res.status} ${(await res.text().catch(() => "")).slice(0, 200)} :: ${decodeURIComponent(ex)}`);
+        if (res.status >= 400 && res.status < 500) return null; // a rejected query won't get better on a retry
       } catch (err) {
         console.error(`NHL goalie log page ${start} failed`, err);
       }
@@ -49,7 +53,11 @@ async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameR
     }
     return null;
   };
-  const first = await page(0);
+  let first = await page(0, exps[0]);
+  if (!first) {
+    first = await page(0, exps[1]);
+    if (first) exp = exps[1];
+  }
   if (!first) return null;
   let all = first.data;
   if (first.data.length > 0) {
