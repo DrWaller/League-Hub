@@ -33,14 +33,21 @@ async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameR
   ]);
   const page = async (start: number): Promise<{ data: any[]; total: number | null } | null> => {
     const url = `https://api.nhle.com/stats/rest/en/goalie/summary?isAggregate=false&isGame=true&limit=${PAGE}&start=${start}&sort=${encodeURIComponent(sort)}&cayenneExp=${encodeURIComponent(exp)}`;
-    try {
-      const res = await fetch(url, { next: { revalidate } });
-      if (!res.ok) return null;
-      const d = await res.json();
-      return { data: (d?.data ?? []) as any[], total: Number.isFinite(Number(d?.total)) ? Number(d.total) : null };
-    } catch {
-      return null;
+    // Retry: one failed page used to throw away the whole season's start log (and every goalie rating with it).
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { next: { revalidate } });
+        if (res.ok) {
+          const d = await res.json();
+          return { data: (d?.data ?? []) as any[], total: Number.isFinite(Number(d?.total)) ? Number(d.total) : null };
+        }
+        console.error(`NHL goalie log page ${start} failed: HTTP ${res.status}`);
+      } catch (err) {
+        console.error(`NHL goalie log page ${start} failed`, err);
+      }
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }
+    return null;
   };
   const first = await page(0);
   if (!first) return null;

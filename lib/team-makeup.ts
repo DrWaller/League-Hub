@@ -14,6 +14,7 @@ import { getLeagueTiers, loadPools, tierOf, tierRank, type LeagueTiers, type Tie
 import { getSeasonGames, type SeasonGames } from "@/lib/season-games";
 import { fetchLineupSlots } from "@/lib/vor";
 import { getGoalieUsage } from "@/lib/goalie-starts";
+import { rateGoalie, teamGamesByAbbrev, K_GOALIE } from "@/lib/goalie-rating";
 import type { Group } from "@/lib/radar";
 
 const LEAGUE_ID = process.env.ESPN_LEAGUE_ID || "78683444";
@@ -22,10 +23,7 @@ const ESPN_SWID = process.env.ESPN_SWID;
 const POS: Record<number, string> = { 1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G" };
 const GROUP_OF: Record<number, Group> = { 1: "F", 2: "F", 3: "F", 4: "D", 5: "G" };
 const K_SKATER = 15; // games of last season's average blended into the rating
-const K_GOALIE = 25; // goalie games are noisy, so last season counts for more
-const K_SHARE = 25; // team games of last season's start share blended into this season's
 const MIN_RANK_GP = 10; // games needed this season to be ranked on this season's average alone
-const SHARE_CAP = 0.82; // even a workhorse sits some back-to-backs
 
 // A goalie is rated on points per TEAM game: points per start (quality) x share of his team's starts (security).
 export interface GoalieRating {
@@ -131,32 +129,19 @@ type Win = { gp: number; avg: number } | null;
 // while they are out and drop the tier). The projected total is points so far plus his team's REAL games left
 // in the fantasy regular season at that rate.
 export async function makeGoalieRater(season: number, leagueMaxGp: number) {
-  const [cur, prev, sg] = await Promise.all([getGoalieUsage(season).catch(() => null), getGoalieUsage(season - 1).catch(() => null), getSeasonGames()]);
-  const rate = (name: string, nhl: string, w: Win, priorAvg: number | null, injured: boolean, projBase: number | null): { est: number; info: GoalieRating } | null => {
-    let perStart: number | null = null;
-    if (w && w.gp > 0 && priorAvg !== null) perStart = (w.gp * w.avg + K_GOALIE * priorAvg) / (w.gp + K_GOALIE);
-    else if (w && w.gp >= 3) perStart = w.avg;
-    else if (priorAvg !== null) perStart = priorAvg;
-    else if (projBase !== null) perStart = projBase;
-    if (perStart === null) return null;
+  const [cur, prev, sg, pools] = await Promise.all([getGoalieUsage(season).catch(() => null), getGoalieUsage(season - 1).catch(() => null), getSeasonGames(), loadPools(season, true).catch(() => null)]);
+  const espnGames = pools ? teamGamesByAbbrev(pools) : new Map<string, number>();
+  const rate = (name: string, nhl: string, w: Win, priorAvg: number | null, injured: boolean, projBase: number | null, priorGp: number | null = null): { est: number; info: GoalieRating } | null => {
     const u = cur?.lookup(name, nhl) ?? null;
     const pu = prev?.lookup(name, nhl) ?? null;
-    const priorShare = pu && pu.teamGames > 0 ? pu.starts / pu.teamGames : 0.5;
-    let share: number;
-    if (u && u.teamGames > 0) {
-      const base = (u.starts + K_SHARE * priorShare) / (u.teamGames + K_SHARE);
-      share = injured || u.games10 === 0 ? base : 0.5 * base + 0.5 * ((u.starts10 + 5 * base) / (u.games10 + 5));
-    } else if (w && leagueMaxGp > 0) share = (w.gp + K_SHARE * priorShare) / (leagueMaxGp + K_SHARE);
-    else share = priorShare;
-    share = Math.max(0, Math.min(SHARE_CAP, share));
-    const perTeamGame = perStart * share;
-    const played = u?.teamGames ?? leagueMaxGp;
+    const r = rateGoalie({ w, priorAvg, priorGp, projBase, u, pu, teamGames: espnGames.get(nhl.toUpperCase()) ?? null, injured, leagueMaxGp });
+    if (!r) return null;
     const totalGames = sg?.total.get(nhl.toUpperCase()) ?? sg?.average ?? 82;
-    const gamesLeft = Math.max(0, totalGames - played);
+    const gamesLeft = Math.max(0, totalGames - r.teamGames);
     const soFar = w ? w.gp * w.avg : 0;
     return {
-      est: perTeamGame,
-      info: { perStart: r2(perStart), share: r2(share), perTeamGame: r2(perTeamGame), pace: Math.round(soFar + gamesLeft * perTeamGame), starts: u?.starts ?? null, teamGames: u?.teamGames ?? null, gamesLeft },
+      est: r.perTeamGame,
+      info: { perStart: r2(r.perStart), share: r2(r.share), perTeamGame: r2(r.perTeamGame), pace: Math.round(soFar + gamesLeft * r.perTeamGame), starts: u?.starts ?? null, teamGames: u?.teamGames ?? null, gamesLeft },
     };
   };
   return { rate, seasonGames: sg?.average ?? 82 };
@@ -193,8 +178,7 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
   const ids: number[] = [];
   for (const t of roster.teams) for (const e of t.roster?.entries ?? []) if (e.playerPoolEntry?.player?.id != null) ids.push(e.playerPoolEntry.player.id);
   const windows = await fetchWindows(ids, season);
-  const maxGp = Math.max(0, ...pools.G.map((g) => g.gp));
-  const { rate: rateG, seasonGames } = await makeGoalieRater(season, Math.max(maxGp, ...Array.from(windows.values()).map((st) => windowOf(st, "00", season)?.gp ?? 0)));
+  const { rate: rateG, seasonGames } = await makeGoalieRater(season, Math.max(0, ...Array.from(windows.values()).map((st) => windowOf(st, "00", season)?.gp ?? 0)));
 
   // Free agents rated the same way (this season pulled toward ESPN's projection), best first, by group.
   const faRated: Record<Group, { id: number; name: string; est: number; tier: Tier; team: string }[]> = { F: [], D: [], G: [] };
@@ -263,7 +247,7 @@ export async function getTeamMakeup(): Promise<TeamMakeup | null> {
       const injured = String(pl.injuryStatus ?? "ACTIVE") !== "ACTIVE";
       let goalie: GoalieRating | undefined;
       if (group === "G") {
-        const r = rateG(pl.fullName ?? "", NHL_ABBREV[Number(pl.proTeamId)] ?? "", cur, priorAvg, injured, null);
+        const r = rateG(pl.fullName ?? "", NHL_ABBREV[Number(pl.proTeamId)] ?? "", cur, priorAvg, injured, null, pr?.gp ?? null);
         if (r) {
           est = r.est;
           goalie = r.info;
@@ -522,7 +506,7 @@ export async function getTierDirectory(): Promise<TierDirectory | null> {
       let est: number | null = null;
       let goalie: GoalieRating | undefined;
       if (group === "G") {
-        const r = rateG(p.name, p.team, s, priorAvg, !!p.injury, null);
+        const r = rateG(p.name, p.team, s, priorAvg, !!p.injury, null, pr?.gp ?? null);
         if (r) {
           est = r.est;
           goalie = r.info;

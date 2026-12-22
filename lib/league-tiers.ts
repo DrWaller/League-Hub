@@ -16,6 +16,8 @@ import { getLeagueMeta, getPlayerPool, getRosters } from "@/lib/espn";
 import { fetchLineupSlots, SLOT } from "@/lib/vor";
 import type { Group, PoolPlayer } from "@/lib/radar";
 import { getGoalieUsage } from "@/lib/goalie-starts";
+import { rateGoalie, teamGamesByAbbrev } from "@/lib/goalie-rating";
+import { NHL_ABBREV } from "@/lib/best-available";
 
 import { TIERS, type Tier } from "@/lib/tier-style";
 export { TIERS, TIER_STYLE } from "@/lib/tier-style";
@@ -40,7 +42,7 @@ const SHARE = { franchise: 0.05, superstar: 0.12, elite: 0.45, depth: 1, bench: 
 const floor05 = (n: number) => Math.floor(n / 0.05 + 1e-9) * 0.05;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const GROUPS: Group[] = ["F", "D", "G"];
-const CUTOFF_VERSION = 2;
+const CUTOFF_VERSION = 3; // 3 = goalie lines drawn from the same rating the goalies are rated on (see lib/goalie-rating.ts)
 
 export function tierOf(avg: number | null, c: Cutoffs): Tier | null {
   if (avg === null || !Number.isFinite(avg)) return null;
@@ -54,12 +56,13 @@ export async function loadPools(season: number, current: boolean): Promise<Recor
 }
 
 // Goalies are measured on points per TEAM game (points per start x share of starts), so volume counts.
-function cutoffsFrom(pools: Record<Group, PoolPlayer[]>, starters: Record<Group, number>, minGp: number, goalieTeamGames: (name: string) => number | null): Record<Group, Cutoffs> {
+function cutoffsFrom(pools: Record<Group, PoolPlayer[]>, starters: Record<Group, number>, minGp: number, goalieValue: (p: PoolPlayer) => number | null): Record<Group, Cutoffs> {
   const out = {} as Record<Group, Cutoffs>;
   for (const g of GROUPS) {
     const avgs = pools[g]
       .filter((p) => p.gp >= minGp)
-      .map((p) => (g === "G" ? p.appliedTotal / (goalieTeamGames(p.name) ?? 82) : p.appliedTotal / p.gp))
+      .map((p) => (g === "G" ? goalieValue(p) : p.appliedTotal / p.gp))
+      .filter((v): v is number => v !== null && Number.isFinite(v))
       .sort((a, b) => b - a);
     const n = Math.max(1, starters[g]);
     const at = (rank: number) => avgs[Math.min(avgs.length, Math.max(1, rank)) - 1] ?? 0;
@@ -84,12 +87,13 @@ function cutoffsFrom(pools: Record<Group, PoolPlayer[]>, starters: Record<Group,
 // can still be rated below the line. It always sits under the Depth line. Returns null when there are too few free agents
 // to read a level from (the 1.5x-starters line from cutoffsFrom is then kept).
 const FA_SAMPLE = 10;
-function freeAgentBench(pools: Record<Group, PoolPlayer[]>, rostered: Set<number>, minGp: number, goalieTeamGames: (name: string) => number | null, cutoffs: Record<Group, Cutoffs>): Partial<Record<Group, number>> {
+function freeAgentBench(pools: Record<Group, PoolPlayer[]>, rostered: Set<number>, minGp: number, goalieValue: (p: PoolPlayer) => number | null, cutoffs: Record<Group, Cutoffs>): Partial<Record<Group, number>> {
   const out: Partial<Record<Group, number>> = {};
   for (const g of GROUPS) {
     const fa = pools[g]
       .filter((p) => p.gp >= minGp && !rostered.has(p.id))
-      .map((p) => (g === "G" ? p.appliedTotal / (goalieTeamGames(p.name) ?? 82) : p.appliedTotal / p.gp))
+      .map((p) => (g === "G" ? goalieValue(p) : p.appliedTotal / p.gp))
+      .filter((v): v is number => v !== null && Number.isFinite(v))
       .sort((a, b) => b - a)
       .slice(0, FA_SAMPLE);
     if (fa.length < 5) continue;
@@ -98,6 +102,41 @@ function freeAgentBench(pools: Record<Group, PoolPlayer[]>, rostered: Set<number
   }
   return out;
 }
+// Goalie lines for a season in progress. A goalie is rated on points per team game with last season blended in and his start
+// share steadied (rateGoalie), so the lines must come from those same ratings: lines drawn from raw season totals sit above
+// every blended rating and push even the league's 4th best goalie down into Depth. The lines are then ranks again: the Core
+// line is the rating of the ~9th starting goalie. Team games come from the NHL start log, or from ESPN when it can't load.
+async function goalieCutoffsThisSeason(season: number, cur: Record<Group, PoolPlayer[]>, gamesPlayed: number, starters: Record<Group, number>, minGp: number): Promise<Cutoffs> {
+  const [usage, prevUsage, prevG, ids] = await Promise.all([
+    getGoalieUsage(season).catch(() => null),
+    getGoalieUsage(season - 1).catch(() => null),
+    getPlayerPool("G", season - 1).catch(() => [] as PoolPlayer[]),
+    rosteredIds(season),
+  ]);
+  const prev = new Map(prevG.map((p) => [p.id, p]));
+  const tg = teamGamesByAbbrev(cur);
+  const value = (p: PoolPlayer): number | null => {
+    const abbr = NHL_ABBREV[p.proTeamId] ?? "";
+    const pr = prev.get(p.id);
+    const r = rateGoalie({
+      w: p.gp > 0 ? { gp: p.gp, avg: p.appliedTotal / p.gp } : null,
+      priorAvg: pr && pr.gp >= 20 ? pr.appliedTotal / pr.gp : null,
+      priorGp: pr ? pr.gp : null,
+      projBase: null,
+      u: usage?.lookup(p.name, abbr) ?? null,
+      pu: prevUsage?.lookup(p.name, abbr) ?? null,
+      teamGames: tg.get(abbr) ?? null,
+      injured: false,
+      leagueMaxGp: gamesPlayed,
+    });
+    return r ? r.perTeamGame : null;
+  };
+  const only = { F: [], D: [], G: cur.G } as Record<Group, PoolPlayer[]>;
+  const g = cutoffsFrom(only, starters, minGp, value).G;
+  const fa = ids ? freeAgentBench(only, ids, minGp, value, { F: g, D: g, G: g }) : {};
+  return fa.G != null ? { ...g, bench: fa.G } : g;
+}
+
 async function rosteredIds(season: number): Promise<Set<number> | null> {
   const r = await getRosters(season).catch(() => null);
   if (!r || !r.live || r.rosters.length === 0) return null;
@@ -139,13 +178,31 @@ export async function getLeagueTiers(): Promise<LeagueTiers | null> {
     const r = await sql`SELECT payload FROM tier_cutoffs WHERE season = ${season} AND checkpoint = ${checkpoint};`;
     if (r.rows.length) {
       const saved = JSON.parse(r.rows[0].payload as string) as LeagueTiers;
+      if (saved.v === 2) {
+        // Saved before the goalie lines were drawn from the goalie ratings: keep the frozen skater lines, redo only the goalies.
+        if (saved.basis === "this season") {
+          const minGp = Math.min(20, Math.max(5, Math.floor(gamesPlayed * 0.5)));
+          try {
+            saved.cutoffs.G = await goalieCutoffsThisSeason(season, cur, gamesPlayed, starters, minGp);
+          } catch (err) {
+            console.error("goalie cutoffs migration failed", err);
+          }
+        }
+        saved.v = CUTOFF_VERSION;
+        try {
+          await sql`UPDATE tier_cutoffs SET payload = ${JSON.stringify(saved)} WHERE season = ${season} AND checkpoint = ${checkpoint};`;
+        } catch (err) {
+          console.error("tier_cutoffs goalie save failed", err);
+        }
+        return { ...saved, gamesPlayed };
+      }
       if (saved.v === CUTOFF_VERSION) {
         // Saved before the free-agent Bench line: keep every frozen cutoff and replace only the Bench line, then save it.
         if (saved.benchV !== 2) {
           if (saved.basis === "this season") {
             const [ids, usage] = await Promise.all([rosteredIds(season), getGoalieUsage(season).catch(() => null)]);
             const minGp = Math.min(20, Math.max(5, Math.floor(gamesPlayed * 0.5)));
-            const fa = ids ? freeAgentBench(cur, ids, minGp, (n) => usage?.teamGames(n) ?? null, saved.cutoffs) : {};
+            const fa = ids ? freeAgentBench(cur, ids, minGp, (p) => p.appliedTotal / (usage?.teamGames(p.name) ?? 82), saved.cutoffs) : {};
             for (const g of GROUPS) if (fa[g] != null) saved.cutoffs[g] = { ...saved.cutoffs[g], bench: fa[g] };
           }
           saved.benchV = 2;
@@ -165,14 +222,15 @@ export async function getLeagueTiers(): Promise<LeagueTiers | null> {
   let cutoffs: Record<Group, Cutoffs>;
   if (checkpoint === 0) {
     const usage = await getGoalieUsage(season - 1).catch(() => null);
-    cutoffs = cutoffsFrom(await loadPools(season - 1, false), starters, 20, (n) => usage?.teamGames(n) ?? null);
+    cutoffs = cutoffsFrom(await loadPools(season - 1, false), starters, 20, (p) => p.appliedTotal / (usage?.teamGames(p.name) ?? 82));
   } else {
     const usage = await getGoalieUsage(season).catch(() => null);
     const minGp = Math.min(20, Math.max(5, Math.floor(gamesPlayed * 0.5)));
-    cutoffs = cutoffsFrom(cur, starters, minGp, (n) => usage?.teamGames(n) ?? null);
+    cutoffs = cutoffsFrom(cur, starters, minGp, (p) => p.appliedTotal / (usage?.teamGames(p.name) ?? 82));
     const ids = await rosteredIds(season);
-    const fa = ids ? freeAgentBench(cur, ids, minGp, (n) => usage?.teamGames(n) ?? null, cutoffs) : {};
+    const fa = ids ? freeAgentBench(cur, ids, minGp, (p) => p.appliedTotal / (usage?.teamGames(p.name) ?? 82), cutoffs) : {};
     for (const g of GROUPS) if (fa[g] != null) cutoffs[g] = { ...cutoffs[g], bench: fa[g] };
+    cutoffs.G = await goalieCutoffsThisSeason(season, cur, gamesPlayed, starters, minGp);
   }
   const result: LeagueTiers = { v: CUTOFF_VERSION, benchV: 2, season, basis: checkpoint === 0 ? "last season" : "this season", checkpoint, gamesPlayed, cutoffs, starters };
   try {
