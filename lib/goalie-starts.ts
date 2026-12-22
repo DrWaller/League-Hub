@@ -26,9 +26,10 @@ type TeamGame = { gameId: number; date: string; starter: number | null; played: 
 // 2-4 games (so a goalie's start share was mostly the prior). Page through with an explicit limit and a unique sort.
 const PAGE = 100;
 async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameRow[] | null> {
-  // The NHL now rejects a per-game query filtered by seasonId ("Unsupported request (SEASON)"), so the season is cut by
-  // game date instead; the seasonId form stays as a fallback in case that changes back.
-  const exps = [`gameTypeId=2 and gameDate>="${season - 1}-09-01" and gameDate<="${season}-08-01"`, `gameTypeId=2 and seasonId=${SEASON_ID(season)}`];
+  // NOTE (Dec 2026): the NHL stats API now answers every per-game goalie query that filters by season or by date with
+  // HTTP 400 "Unsupported request (SEASON)" / "(GAME_DATE)", so this log is empty until it is rebuilt on another endpoint.
+  // Goalie ratings no longer depend on it (lib/goalie-rating.ts falls back to ESPN's games played); Zero G still does.
+  const exps = [`gameTypeId=2 and seasonId=${SEASON_ID(season)}`, `gameTypeId=2 and seasonId=${SEASON_ID(season)}`];
   let exp = exps[0];
   const sort = JSON.stringify([
     { property: "gameId", direction: "ASC" },
@@ -54,10 +55,7 @@ async function fetchGoalieGames(season: number, revalidate = 900): Promise<GameR
     return null;
   };
   let first = await page(0, exps[0]);
-  if (!first) {
-    first = await page(0, exps[1]);
-    if (first) exp = exps[1];
-  }
+
   if (!first) return null;
   let all = first.data;
   if (first.data.length > 0) {
