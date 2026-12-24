@@ -46,6 +46,7 @@ const NAV: Entry[] = [
   {
     label: "League",
     items: [
+      { href: "/wrapped", label: "Holiday Wrapped" },
       { href: "/awards", label: "Awards" },
       { href: "/awards/races", label: "Award Races" },
       { href: "/newsletter", label: "Newsletter" },
