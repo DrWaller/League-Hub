@@ -98,12 +98,12 @@ function Side({ naughty, text, size, display, width, grow }: { naughty: boolean;
 
 export function renderWrappedSection(title: string, items: Item[]) {
   return festive(title, (display) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: 1024, height: 1032 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 1024, height: 1032 }}>
       {items.map((it) => (
-        <div key={it.kicker} style={{ display: "flex", flexDirection: "column", height: 198, padding: "8px 12px 12px", borderRadius: 20, background: CREAM, border: `3px solid ${GOLD}` }}>
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "0 6px 6px" }}>
-            <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 32, color: INK }}>{it.title}</div>
-            <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 20, letterSpacing: 3, color: RED }}>{it.kicker.toUpperCase()}</div>
+        <div key={it.kicker} style={{ display: "flex", flexDirection: "column", height: 200, padding: "4px 12px 8px", borderRadius: 20, background: CREAM, border: `3px solid ${GOLD}` }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingBottom: 3 }}>
+            <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 30, lineHeight: 1.05, letterSpacing: 2, color: INK }}>{it.kicker.toUpperCase()}</div>
+            <div style={{ display: "flex", fontFamily: display, fontWeight: 700, fontSize: 21, lineHeight: 1.1, color: RED }}>{it.title}</div>
           </div>
           <div style={{ display: "flex", gap: 10, flexGrow: 1 }}>
             <Side naughty text={it.naughty} size={21} display={display} width={486} />
