@@ -19,7 +19,7 @@ export const SECTIONS: { key: string; title: string; items: Item[] }[] = [
   { key: "awards", title: "Award races", items: [
     { kicker: "Norris", title: "Evan Bouchard · +63.59 VOR", naughty: "Up 17.46 VOR. Every other defenseman is now playing for second.", nice: "Way out front among defensemen, up 17.46 VOR for Reinhart of the Cards." },
     { kicker: "Vezina", title: "Joel Hofer · +44.19 VOR", naughty: "Oettinger trails by 1.03 VOR. One bad night and this joke is about someone else.", nice: "A great start in net for Carter's Club, 1.03 ahead of Jake Oettinger." },
-    { kicker: "Art Ross", title: "McDavid · 122.50 pts", naughty: "Draisaitl is 6.20 back, doing everything right and still stuck behind that guy.", nice: "Another brilliant run, 6.20 points ahead of Leon Draisaitl." },
+    { kicker: "Art Ross", title: "McDavid · 122.50 pts", naughty: "All Draisaitl wants for Christmas is 6.20 points. McDavid is not feeling generous.", nice: "Another brilliant run, 6.20 points ahead of Leon Draisaitl." },
     { kicker: "Presidents' Trophy", title: "Mighty Quinns · 7-4", naughty: "Three teams are 7-4. The Quinns would like you to check points for.", nice: "First on points for with 1,000.70. A superb first half." },
     { kicker: "Fantasy Monster", title: "Adrian Kempe · 2 nights", naughty: "Gauthier and Schaefer have two as well. The Pylons own both and still don't lead.", nice: "Two monster nights, leading on the best-night tiebreak. Nicely done." },
   ] },
