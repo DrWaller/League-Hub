@@ -1,56 +1,71 @@
 "use client";
 
 import { useState } from "react";
-import { SECTIONS, TEAMS, type Tone } from "@/lib/wrapped";
+import { SECTIONS, TEAMS } from "@/lib/wrapped";
+
+const CARDS = [...SECTIONS.map((s) => ({ key: s.key, title: s.title })), ...TEAMS.map((t) => ({ key: t.slug, title: t.name }))];
+const url = (key: string) => `/api/cards/wrapped?card=${key}&v=2`;
+const fileName = (key: string, i: number) => `wrapped-${String(i + 1).padStart(2, "0")}-${key}.png`;
 
 export default function Wrapped() {
-  const [tone, setTone] = useState<Tone>("chirps");
-  const link = (card: string) => (
-    <a href={`/api/cards/wrapped?card=${card}&tone=${tone}`} download={`wrapped-${card}-${tone}.png`} className="text-sm text-rink hover:underline shrink-0">
-      Download
-    </a>
-  );
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [done, setDone] = useState<number | null>(null);
+  const [error, setError] = useState("");
+
+  // Two taps on purpose: phones only open the share sheet straight from a tap, so the images are fetched first.
+  async function prepare() {
+    setError("");
+    setDone(0);
+    try {
+      const out: File[] = [];
+      for (let i = 0; i < CARDS.length; i++) {
+        const res = await fetch(url(CARDS[i].key));
+        if (!res.ok) throw new Error(CARDS[i].title);
+        out.push(new File([await res.blob()], fileName(CARDS[i].key, i), { type: "image/png" }));
+        setDone(i + 1);
+      }
+      setFiles(out);
+    } catch (e) {
+      setError(`Couldn't make the ${e instanceof Error ? e.message : ""} card. Try again.`);
+      setDone(null);
+    }
+  }
+
+  async function saveAll() {
+    if (!files) return;
+    if (navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files });
+        return;
+      } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") return;
+      }
+    }
+    for (const f of files) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(f);
+      a.download = f.name;
+      a.click();
+      await new Promise((r) => setTimeout(r, 400));
+      URL.revokeObjectURL(a.href);
+    }
+  }
+
   return (
-    <div className="space-y-8">
-      <div className="flex gap-2">
-        {(["chirps", "clean"] as Tone[]).map((t) => (
-          <button key={t} onClick={() => setTone(t)} aria-pressed={tone === t} className={`flex-1 border py-2 text-sm font-medium ${tone === t ? "bg-rink text-white border-rink" : "border-ice-line"}`}>
-            {t === "chirps" ? "Chirps" : "Clean"}
-          </button>
-        ))}
-      </div>
-      {SECTIONS.map((s) => (
-        <section key={s.key}>
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 className="font-display text-xl">{s.title}</h2>
-            {link(s.key)}
-          </div>
-          <div className="space-y-2">
-            {s.items.map((it) => (
-              <div key={it.kicker} className="border border-ice-line bg-ice-panel p-3">
-                <div className="text-xs uppercase tracking-wide text-center-red">{it.kicker}</div>
-                <div className="font-display text-lg">{it.title}</div>
-                <p className="text-sm text-muted">{tone === "chirps" ? it.chirp : it.clean}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+    <div className="space-y-6">
+      <button onClick={files ? saveAll : prepare} disabled={done !== null && !files} className="w-full bg-center-red text-white py-3 font-medium">
+        {files ? `Share or save all ${files.length} cards` : done === null ? `Get all ${CARDS.length} cards` : `Wrapping ${done} of ${CARDS.length}…`}
+      </button>
+      {error && <p className="text-sm text-center-red">{error}</p>}
+      {CARDS.map((c, i) => (
+        <figure key={c.key}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url(c.key)} alt={c.title} loading="lazy" className="w-full" style={{ aspectRatio: "1080 / 1350" }} />
+          <a href={url(c.key)} download={fileName(c.key, i)} className="block text-right text-sm text-rink hover:underline mt-1">
+            Download
+          </a>
+        </figure>
       ))}
-      <section>
-        <h2 className="font-display text-xl mb-2">Manager cards</h2>
-        <div className="space-y-2">
-          {TEAMS.map((t) => (
-            <div key={t.slug} className="border border-ice-line bg-ice-panel p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="font-display text-lg">{t.name}</div>
-                {link(t.slug)}
-              </div>
-              <div className="text-xs text-muted">{`${t.record} · ${t.pf} PF · Draft ${t.grade}`}</div>
-              <p className="text-sm mt-1">{tone === "chirps" ? t.chirp : t.clean}</p>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
