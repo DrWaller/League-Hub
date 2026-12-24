@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SECTIONS, TEAMS } from "@/lib/wrapped";
 
 const CARDS = [...SECTIONS.map((s) => ({ key: s.key, title: s.title })), ...TEAMS.map((t) => ({ key: t.slug, title: t.name }))];
-const url = (key: string) => `/api/cards/wrapped?card=${key}&v=2`;
+const url = (key: string) => `/api/cards/wrapped?card=${key}&v=3`;
 const fileName = (key: string, i: number) => `wrapped-${String(i + 1).padStart(2, "0")}-${key}.png`;
 
 export default function Wrapped() {
